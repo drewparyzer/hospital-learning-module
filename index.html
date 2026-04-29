@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>A Shift in Understanding</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Playfair+Display:ital,wght@0,700;1,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="stage">
+    <div id="slide-bg"></div>
+    <div id="slide-overlay"></div>
+    <div id="slide-content"></div>
+
+    <nav id="nav-bar">
+      <button id="btn-back" class="nav-btn hidden">← Back</button>
+      <div id="progress-track">
+        <div id="progress-fill"></div>
+      </div>
+      <button id="btn-next" class="nav-btn">Continue →</button>
+    </nav>
+  </div>
+
+  <!-- Layout Mode Panel — visible only when URL contains ?layout -->
+  <aside id="layout-panel">
+    <div id="layout-header">
+      <span>⊹ Layout Mode</span>
+      <span id="slide-id-label"></span>
+    </div>
+    <p id="layout-hint">Click an element to select it, then drag to reposition.</p>
+    <pre id="coord-json"></pre>
+    <button id="btn-copy-coords">Copy JSON</button>
+  </aside>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="engine.js"></script>
+</body>
+</html>
