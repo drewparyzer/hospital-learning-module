@@ -1,0 +1,2621 @@
+'use strict';
+
+const SNAP_PX = 12;
+
+class LayoutEditor {
+  constructor(engine) {
+    this.engine = engine;
+    this.mods = this.loadFromStorage();
+    this.undoStack = [];
+    this.redoStack = [];
+    this.currentSlide = null;
+    this.selectedTextEl = null;
+    this.selectedTextSlide = null;
+    this.selectedOverlayEl = null;
+    this.selectedOverlayData = null;
+    this.selectedOverlaySlide = null;
+
+    this.selectedBtnEl = null;
+    this.selectedBtnKey = null;
+    this.selectedBtnSlide = null;
+    this.selectedDraggableEl = null;
+    this.selectedDraggableSlide = null;
+    this.selectedLegacyEl = null;
+    this.selectedLegacyDef = null;
+    this.selectedLegacySlideId = null;
+    this.flowPositions = this.loadFlowPositions();
+
+    this.originalSlideData = {};
+    for (const slide of engine.module.slides) {
+      this.originalSlideData[slide.id] = JSON.parse(JSON.stringify(slide));
+    }
+  }
+
+  // ─── Setup ─────────────────────────────────────────────────────────────────
+
+  init() {
+    this.imgMode = 'bg'; // 'bg' | 'char' | 'img'
+    this.imageList = [];
+
+    const panel = document.getElementById('layout-panel');
+    if (panel) panel.classList.remove('hidden');
+
+    this.addGuides();
+
+    document.getElementById('layout-export')?.addEventListener('click', () => this.exportJSON());
+    document.getElementById('layout-clear')?.addEventListener('click', () => {
+      if (!confirm('Clear all saved layout changes? This cannot be undone.')) return;
+      localStorage.removeItem('hlm_layout');
+      location.reload();
+    });
+    document.getElementById('layout-prev')?.addEventListener('click', () => this.navSlide(-1));
+    document.getElementById('layout-next')?.addEventListener('click', () => this.navSlide(1));
+    document.getElementById('layout-undo')?.addEventListener('click', () => this.undo());
+    document.getElementById('layout-redo')?.addEventListener('click', () => this.redo());
+
+    // Text controls
+    document.getElementById('tc-bold')?.addEventListener('click', () => this.toggleTextProp('fontWeight', 'bold', 'normal', cs => parseInt(cs.fontWeight) >= 700));
+    document.getElementById('tc-italic')?.addEventListener('click', () => this.toggleTextProp('fontStyle', 'italic', 'normal', cs => cs.fontStyle === 'italic'));
+    document.getElementById('tc-underline')?.addEventListener('click', () => this.toggleTextProp('textDecoration', 'underline', 'none', cs => cs.textDecorationLine?.includes('underline')));
+    document.getElementById('tc-left')?.addEventListener('click', () => this.saveTextStyle('textAlign', 'left'));
+    document.getElementById('tc-center')?.addEventListener('click', () => this.saveTextStyle('textAlign', 'center'));
+    document.getElementById('tc-right')?.addEventListener('click', () => this.saveTextStyle('textAlign', 'right'));
+
+    const sizeInput = document.getElementById('tc-size');
+    document.getElementById('tc-size-dn')?.addEventListener('click', () => {
+      if (!sizeInput) return;
+      sizeInput.value = Math.max(8, parseInt(sizeInput.value) - 1);
+      this.saveTextStyle('fontSize', sizeInput.value + 'px');
+    });
+    document.getElementById('tc-size-up')?.addEventListener('click', () => {
+      if (!sizeInput) return;
+      sizeInput.value = Math.min(180, parseInt(sizeInput.value) + 1);
+      this.saveTextStyle('fontSize', sizeInput.value + 'px');
+    });
+    sizeInput?.addEventListener('change', () => {
+      const v = Math.min(180, Math.max(8, parseInt(sizeInput.value) || 16));
+      sizeInput.value = v;
+      this.saveTextStyle('fontSize', v + 'px');
+    });
+
+    // Presets
+    document.getElementById('tc-preset-h')?.addEventListener('click', () => this.applyPreset({
+      fontSize: '2rem', fontWeight: '700', fontStyle: 'normal', textDecoration: 'none',
+    }));
+    document.getElementById('tc-preset-s')?.addEventListener('click', () => this.applyPreset({
+      fontSize: '1.1rem', fontWeight: '300', fontStyle: 'normal', textDecoration: 'none',
+    }));
+    document.getElementById('tc-preset-p')?.addEventListener('click', () => this.applyPreset({
+      fontSize: '1rem', fontWeight: '400', fontStyle: 'normal', textDecoration: 'none',
+    }));
+
+    // Color swatches
+    document.querySelectorAll('.tc-swatch[data-color]').forEach(btn => {
+      btn.addEventListener('click', () => this.saveTextStyle('color', btn.dataset.color));
+    });
+    document.getElementById('tc-color-custom')?.addEventListener('input', e => {
+      this.saveTextStyle('color', e.target.value);
+    });
+
+    // Label input
+    const labelInput = document.getElementById('tc-label-input');
+    if (labelInput) {
+      labelInput.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); labelInput.blur(); }
+        if (e.key === 'Escape') { e.preventDefault(); labelInput.value = this.selectedTextEl?.textContent || ''; labelInput.blur(); }
+      });
+      labelInput.addEventListener('blur', () => {
+        const el = this.selectedTextEl;
+        const slide = this.selectedTextSlide;
+        if (!el || !slide) return;
+        const newText = labelInput.value.trim();
+        const oldText = el.textContent;
+        if (!newText || newText === oldText) return;
+        this.pushUndo();
+        el.textContent = newText;
+        this.reapplyTextStyle(el, slide);
+        if (el.dataset.blockId) {
+          const ov = (slide.overlays || []).find(o => o.id === el.dataset.overlayId);
+          const block = ov?.blocks?.find(b => b.id === el.dataset.blockId);
+          if (ov && block) {
+            block.text = newText;
+            this.saveMod(slide.id, 'overlays', JSON.parse(JSON.stringify(slide.overlays)));
+            // Refresh panel preview
+            const row = document.querySelector(`.oo-block-row[data-block-id="${block.id}"]`);
+            if (row) { const p = row.querySelector('.oo-block-preview'); if (p) p.textContent = newText.slice(0, 24); }
+          }
+        } else if (el.dataset.overlayId) {
+          const ov = (slide.overlays || []).find(o => o.id === el.dataset.overlayId);
+          if (ov) { ov.text = newText; this.saveMod(slide.id, 'overlays', JSON.parse(JSON.stringify(slide.overlays))); }
+        } else {
+          const prop = el.dataset.editableText;
+          if (prop) this.saveMod(slide.id, prop, newText);
+        }
+      });
+    }
+
+    // Clicking on empty stage area: deselect everything
+    document.getElementById('stage')?.addEventListener('click', e => {
+      const onEl = e.target.closest('[data-editable-text]') ||
+                   e.target.closest('[data-overlay-id]')    ||
+                   e.target.closest('[data-hotspot-id]');
+      if (!onEl) {
+        this.hideTextControls();
+        if (this.selectedOverlayEl) {
+          this.selectedOverlayEl.classList.remove('lp-overlay-selected');
+          this.selectedOverlayEl    = null;
+          this.selectedOverlayData  = null;
+          this.selectedOverlaySlide = null;
+          document.getElementById('lp-overlay-opts')?.classList.add('hidden');
+        }
+        if (this.selectedHotspotEl) {
+          this.selectedHotspotEl.classList.remove('lp-hs-selected');
+          this.selectedHotspotEl    = null;
+          this.selectedHotspotSlide = null;
+          document.getElementById('lp-hotspot-opts')?.classList.add('hidden');
+        }
+      }
+    });
+
+    // Flow map
+    document.getElementById('lp-flow-btn')?.addEventListener('click', () => this.openFlowMap());
+    document.getElementById('fm-close')?.addEventListener('click',    () => this.closeFlowMap());
+
+    // Slide management
+    document.getElementById('lp-duplicate')?.addEventListener('click',    () => this.duplicateSlide());
+    document.getElementById('lp-delete-slide')?.addEventListener('click', () => this.deleteSlide());
+
+    // Element opts (enter animation + delay)
+    document.getElementById('eo-enter')?.addEventListener('change', e => this.saveElementEnter(e.target.value));
+    document.getElementById('eo-delay')?.addEventListener('change', e => {
+      const v = parseFloat(e.target.value) || 0;
+      this.saveElementDelay(v);
+    });
+    document.getElementById('eo-delay')?.addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+    document.getElementById('eo-reset-pos')?.addEventListener('click', () => this.resetElementPos());
+
+    // Slide options
+    document.getElementById('lp-keep-layer')?.addEventListener('change', e => {
+      this.saveSlideOpt('keepLayer', e.target.checked || undefined);
+      document.getElementById('lp-char-enter-row')?.classList.toggle('hidden', !e.target.checked);
+    });
+    document.getElementById('lp-char-enter')?.addEventListener('change', e => {
+      this.saveSlideOpt('characterEnter', e.target.value);
+    });
+
+    // Button wiring
+    document.getElementById('lp-btn-goto')?.addEventListener('change', e => {
+      if (this.selectedBtnSlide && this.selectedBtnKey) {
+        this.setButtonGoto(this.selectedBtnSlide.id, this.selectedBtnKey, e.target.value);
+      }
+    });
+    document.getElementById('lp-btn-text-input')?.addEventListener('blur', e => {
+      const el = this.selectedBtnEl;
+      const slide = this.selectedBtnSlide;
+      const key = this.selectedBtnKey;
+      if (!el || !slide || !key) return;
+      const newText = e.target.value.trim();
+      if (!newText) return;
+      this.pushUndo();
+      el.textContent = newText;
+      if (key === 'cta') {
+        this.saveMod(slide.id, slide.type === 'title' ? 'card.cta' : 'ctaLabel', newText);
+      } else if (key.startsWith('choice-')) {
+        const idx = parseInt(key.split('-')[1]);
+        this.saveMod(slide.id, `choices.${idx}.label`, newText);
+      }
+    });
+    document.getElementById('lp-btn-text-input')?.addEventListener('keydown', e => {
+      if (e.key === 'Enter') e.target.blur();
+    });
+    document.getElementById('lp-choice-score')?.addEventListener('blur', e => {
+      const slide = this.selectedBtnSlide;
+      const key = this.selectedBtnKey;
+      if (!slide || !key?.startsWith('choice-')) return;
+      const idx = parseInt(key.split('-')[1]);
+      const val = parseInt(e.target.value) || 0;
+      this.pushUndo();
+      if (slide.choices?.[idx] != null) slide.choices[idx].score = val;
+      this.saveMod(slide.id, `choices.${idx}.score`, val);
+    });
+    document.getElementById('lp-choice-score')?.addEventListener('keydown', e => {
+      if (e.key === 'Enter') e.target.blur();
+    });
+
+    // Overlay box styling controls
+    document.querySelectorAll('.oo-swatch').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const prop = btn.dataset.ooProp, val = btn.dataset.ooVal;
+        if (prop) this.saveOverlayStyle(prop, val);
+      });
+    });
+    document.getElementById('oo-bg-custom')?.addEventListener('input', e => {
+      this.saveOverlayStyle('bgColor', e.target.value);
+    });
+    document.getElementById('oo-bd-custom')?.addEventListener('input', e => {
+      this.saveOverlayStyle('borderColor', e.target.value);
+    });
+    document.getElementById('oo-pointer')?.addEventListener('change', e => {
+      this.saveOverlayStyle('pointer', e.target.value);
+    });
+    document.getElementById('oo-radius')?.addEventListener('change', e => {
+      this.saveOverlayStyle('borderRadius', parseInt(e.target.value));
+    });
+    document.getElementById('oo-add-block')?.addEventListener('click', () => this.addOverlayBlock());
+
+    // Hotspot opts
+    document.getElementById('lp-add-hotspot')?.addEventListener('click', () => this.addHotspot());
+    document.getElementById('ho-label')?.addEventListener('input', e => this.saveHotspotProp('label', e.target.value));
+    document.getElementById('ho-tooltip')?.addEventListener('input', e => this.saveHotspotProp('tooltip', e.target.value));
+    document.getElementById('ho-popup-heading')?.addEventListener('input', e => this.saveHotspotProp('popup.heading', e.target.value));
+    document.getElementById('ho-popup-body')?.addEventListener('input', e => this.saveHotspotProp('popup.body', e.target.value));
+
+    // BG fade slider
+    document.getElementById('lp-overlay-slider')?.addEventListener('input', e => {
+      const val = parseFloat(e.target.value);
+      const pctEl = document.getElementById('lp-overlay-val');
+      if (pctEl) pctEl.textContent = Math.round(val * 100) + '%';
+      document.getElementById('slide-overlay').style.opacity = val;
+      if (this.currentSlide) this.currentSlide.overlay = val;
+    });
+    document.getElementById('lp-overlay-slider')?.addEventListener('change', e => {
+      const slide = this.currentSlide;
+      if (!slide) return;
+      this.pushUndo();
+      this.saveMod(slide.id, 'overlay', parseFloat(e.target.value));
+    });
+
+    // Add-to-slide panel
+    document.getElementById('lp-add-text')?.addEventListener('click', () => this.addTextOverlay());
+    document.getElementById('lp-add-choice')?.addEventListener('click', () => this.addChoice());
+    document.querySelectorAll('.lp-mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        this.imgMode = btn.dataset.mode;
+        document.querySelectorAll('.lp-mode-btn').forEach(b => b.classList.toggle('tc-active', b === btn));
+        this.renderImageGrid();
+      });
+    });
+
+    // Default mode highlight
+    document.querySelector('[data-mode="bg"]')?.classList.add('tc-active');
+
+    this.loadImages();
+
+    document.addEventListener('keydown', e => {
+      const active = document.activeElement;
+      const tag    = active?.tagName;
+      // Range inputs have no text to undo — let Ctrl+Z pass through to layout undo
+      const isRange = tag === 'INPUT' && active.type === 'range';
+      if ((tag === 'INPUT' || tag === 'TEXTAREA') && !isRange) return;
+      if (active?.contentEditable === 'true') return;
+
+      if (e.key === 'z' && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
+        e.preventDefault(); this.undo();
+      } else if (
+        (e.key === 'y' && (e.ctrlKey || e.metaKey)) ||
+        (e.key === 'z' && (e.ctrlKey || e.metaKey) && e.shiftKey)
+      ) {
+        e.preventDefault(); this.redo();
+      } else if (e.key === 's' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault(); this.exportJSON();
+      } else if (e.key === 'ArrowLeft' && e.altKey) {
+        e.preventDefault(); this.navSlide(-1);
+      } else if (e.key === 'ArrowRight' && e.altKey) {
+        e.preventDefault(); this.navSlide(1);
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault(); this.deleteSelected();
+      }
+    });
+
+    // Slide ID rename
+    const slideIdInput = document.getElementById('lp-slide-id');
+    slideIdInput?.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+      if (e.key === 'Escape') { e.target.value = this.currentSlide?.id || ''; e.target.blur(); }
+    });
+    slideIdInput?.addEventListener('blur', e => {
+      this.renameSlide(this.currentSlide?.id, e.target.value);
+    });
+    // Don't propagate keyboard events from the input to the global handler
+    slideIdInput?.addEventListener('keydown', e => e.stopPropagation(), true);
+
+    this.updateModCount();
+
+    // Apply saved mods to all slide objects so enter/delay/next props take effect
+    // from the very first render, not just after saveMod is called in-session.
+    for (const slideId of Object.keys(this.mods)) {
+      this.rebuildSlideInEngine(slideId);
+    }
+  }
+
+  addGuides() {
+    const stage = document.getElementById('stage');
+    for (const id of ['guide-v', 'guide-h']) {
+      if (document.getElementById(id)) continue;
+      const el = document.createElement('div');
+      el.id = id;
+      el.className = 'guide ' + id;
+      stage.appendChild(el);
+    }
+  }
+
+  onSlideRendered(slide) {
+    this.currentSlide = slide;
+    this.selectedOverlayEl = null;
+    this.selectedOverlayData = null;
+    this.selectedOverlaySlide = null;
+    this.selectedBtnEl = null;
+    this.selectedBtnKey = null;
+    this.selectedBtnSlide = null;
+    if (this.selectedDraggableEl) this.selectedDraggableEl.classList.remove('lp-el-selected');
+    this.selectedDraggableEl = null;
+    this.selectedDraggableSlide = null;
+    if (this.selectedLegacyEl) this.selectedLegacyEl.classList.remove('lp-el-selected');
+    this.selectedLegacyEl = null;
+    this.selectedLegacyDef = null;
+    this.selectedLegacySlideId = null;
+    this.hideTextControls();
+    this.hideBtnWiring();
+    document.getElementById('lp-element-opts')?.classList.add('hidden');
+    document.getElementById('lp-overlay-opts')?.classList.add('hidden');
+    document.getElementById('lp-hotspot-opts')?.classList.add('hidden');
+    if (this.selectedHotspotEl) this.selectedHotspotEl.classList.remove('lp-hs-selected');
+    this.selectedHotspotEl    = null;
+    this.selectedHotspotSlide = null;
+
+    const lbl = document.getElementById('lp-slide-id');
+    if (lbl) lbl.value = slide.id;
+
+    this.refreshSlideOpts(slide);
+
+    this.applyMods(slide);
+
+    // Re-stamp carried-over elements so drag/text saves target the current slide
+    if (slide.keepLayer) {
+      document.querySelectorAll('[data-editable], [data-editable-text], [data-editable-btn]').forEach(el => {
+        el.dataset.slide = slide.id;
+      });
+    }
+
+    document.querySelectorAll('[data-editable]').forEach(el => {
+      this.makeDraggable(el, slide);
+      this.addResizeHandle(el, slide);
+    });
+
+    document.querySelectorAll('[data-editable-text]').forEach(el => {
+      // skip overlay elements — they get their own handler below
+      if (el.dataset.overlayId) return;
+      this.makeTextEditable(el, slide);
+    });
+
+    document.querySelectorAll('[data-editable-btn]').forEach(el => {
+      this.makeButtonEditable(el, slide);
+    });
+
+    document.querySelectorAll('[data-overlay-id]:not([data-block-id])').forEach(el => {
+      const ov = (slide.overlays || []).find(o => o.id === el.dataset.overlayId);
+      if (ov) this.makeOverlayEditable(el, slide, ov);
+    });
+
+    document.querySelectorAll('[data-hotspot-id]').forEach(el => {
+      const hs = (slide.hotspots || []).find(h => h.id === el.dataset.hotspotId);
+      if (hs) this.makeHotspotEditable(el, slide, hs);
+    });
+
+    this.updateNavButtons();
+  }
+
+  // ─── Slide navigation ──────────────────────────────────────────────────────
+
+  navSlide(delta) {
+    const slides = this.engine.module.slides;
+    const idx = slides.findIndex(s => s.id === this.currentSlide?.id);
+    if (idx === -1) return;
+    const newIdx = Math.max(0, Math.min(slides.length - 1, idx + delta));
+    if (newIdx === idx) return;
+    this.engine.goTo(slides[newIdx].id, { skipHistory: true });
+  }
+
+  updateNavButtons() {
+    const slides = this.engine.module.slides;
+    const idx = slides.findIndex(s => s.id === this.currentSlide?.id);
+    const prevBtn = document.getElementById('layout-prev');
+    const nextBtn = document.getElementById('layout-next');
+    if (prevBtn) prevBtn.disabled = idx <= 0;
+    if (nextBtn) nextBtn.disabled = idx >= slides.length - 1;
+  }
+
+  // ─── Apply saved mods to DOM ───────────────────────────────────────────────
+
+  applyMods(slide) {
+    const mods = this.mods[slide.id];
+    if (!mods) return;
+
+    const apply = (selector, posKey, centered) => {
+      const el  = document.querySelector(selector);
+      const pos = mods[posKey];
+      if (!el || !pos) return;
+      if (pos.x) el.style.left = pos.x;
+      if (pos.y) { el.style.top = pos.y; el.style.bottom = ''; }
+      if (pos.width) el.style.width = pos.width;
+      if (centered && (pos.x || pos.y)) el.style.transform = 'none';
+    };
+
+    apply('[data-editable="card"]',   '_cardPos',   slide.type === 'title' || slide.type === 'info');
+    apply('[data-editable="bubble"]', '_bubblePos', false);
+    apply('[data-editable="char"]',   '_charPos',   false);
+
+    // Button offsets
+    const btnMods = mods['_btns'];
+    if (btnMods) {
+      for (const [btnKey, btnVal] of Object.entries(btnMods)) {
+        const el = document.querySelector(`[data-editable-btn="${btnKey}"][data-slide="${slide.id}"]`);
+        if (!el) continue;
+        if (btnVal.dx != null || btnVal.dy != null) {
+          el.style.transform = `translate(${btnVal.dx || 0}px, ${btnVal.dy || 0}px)`;
+        }
+        if (btnVal.width) el.style.width = btnVal.width;
+      }
+    }
+
+    // Text styles
+    const textStyles = mods['_textStyles'];
+    if (textStyles) {
+      for (const [textProp, styles] of Object.entries(textStyles)) {
+        const el = document.querySelector(`[data-editable-text="${textProp}"][data-slide="${slide.id}"]`);
+        if (el) Object.assign(el.style, styles);
+      }
+    }
+
+    // Text styles for overlay elements (single-text and multi-block)
+    if (textStyles) {
+      for (const [textProp, styles] of Object.entries(textStyles)) {
+        if (!textProp.startsWith('_ov_')) continue;
+        const rest     = textProp.slice(4);
+        const pipeIdx  = rest.indexOf('|');
+        let el;
+        if (pipeIdx >= 0) {
+          const ovId    = rest.slice(0, pipeIdx);
+          const blockId = rest.slice(pipeIdx + 1);
+          el = document.querySelector(`[data-overlay-id="${ovId}"][data-block-id="${blockId}"][data-slide="${slide.id}"]`);
+        } else {
+          el = document.querySelector(`[data-overlay-id="${rest}"][data-slide="${slide.id}"]:not([data-block-id])`);
+        }
+        if (el) Object.assign(el.style, styles);
+      }
+    }
+
+    // Text content overrides
+    for (const [prop, val] of Object.entries(mods)) {
+      if (prop.startsWith('_')) continue;
+      const el = document.querySelector(`[data-editable-text="${prop}"][data-slide="${slide.id}"]`);
+      if (el) el.textContent = val;
+    }
+  }
+
+  // ─── Drag (cards / character) ──────────────────────────────────────────────
+
+  makeDraggable(el, slide) {
+    const DRAG_THRESHOLD = 5;
+    el.addEventListener('mousedown', e => {
+      if (e.target.classList.contains('layout-resize-handle')) return;
+      if (e.target.closest('[data-editable-text]')) return;
+      if (e.target.closest('button')) return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      const scale    = this.getScale();
+      const stage    = document.getElementById('stage');
+      const sRect    = stage.getBoundingClientRect();
+      const eRect    = el.getBoundingClientRect();
+      const startElX = (eRect.left - sRect.left) / scale;
+      const startElY = (eRect.top  - sRect.top)  / scale;
+      const startMX  = e.clientX;
+      const startMY  = e.clientY;
+      let moved      = false;
+
+      const onMove = ev => {
+        const dx = (ev.clientX - startMX) / scale;
+        const dy = (ev.clientY - startMY) / scale;
+
+        if (!moved) {
+          if (Math.sqrt(dx * dx + dy * dy) <= DRAG_THRESHOLD) return;
+          // Drag confirmed — commit state
+          moved = true;
+          this.pushUndo();
+          el.classList.add('layout-dragging');
+          el.style.transform = 'none';
+          el.style.bottom    = '';
+          document.getElementById('stage')?.classList.add('is-dragging');
+        }
+
+        let newX = startElX + dx;
+        let newY = startElY + dy;
+
+        const elW     = el.offsetWidth;
+        const elH     = el.offsetHeight;
+        const centerX = newX + elW / 2;
+        const centerY = newY + elH / 2;
+        const gv = document.getElementById('guide-v');
+        const gh = document.getElementById('guide-h');
+
+        if (Math.abs(centerX - STAGE_W / 2) < SNAP_PX) {
+          newX = STAGE_W / 2 - elW / 2;
+          gv?.classList.add('snapping');
+        } else { gv?.classList.remove('snapping'); }
+
+        if (Math.abs(centerY - STAGE_H / 2) < SNAP_PX) {
+          newY = STAGE_H / 2 - elH / 2;
+          gh?.classList.add('snapping');
+        } else { gh?.classList.remove('snapping'); }
+
+        el.style.left = ((newX / STAGE_W) * 100).toFixed(2) + '%';
+        el.style.top  = ((newY / STAGE_H) * 100).toFixed(2) + '%';
+        this.showInfo(el, newX, newY, slide.id);
+      };
+
+      const onUp = () => {
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup',   onUp);
+        el.classList.remove('layout-dragging');
+        document.getElementById('stage')?.classList.remove('is-dragging');
+        document.getElementById('guide-v')?.classList.remove('snapping');
+        document.getElementById('guide-h')?.classList.remove('snapping');
+
+        if (!moved) {
+          // Plain click — open element options panel
+          this.selectDraggable(el, slide);
+          return;
+        }
+
+        const sRect2 = document.getElementById('stage').getBoundingClientRect();
+        const eRect2 = el.getBoundingClientRect();
+        const finX   = (eRect2.left - sRect2.left) / this.getScale();
+        const finY   = (eRect2.top  - sRect2.top)  / this.getScale();
+        const xPct   = ((finX / STAGE_W) * 100).toFixed(2) + '%';
+        const yPct   = ((finY / STAGE_H) * 100).toFixed(2) + '%';
+
+        const posKey = '_' + el.dataset.editable + 'Pos';
+        this.mergePosMod(slide.id, posKey, { x: xPct, y: yPct });
+        this.showInfo(el, finX, finY, slide.id);
+      };
+
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup',   onUp);
+    });
+  }
+
+  // ─── Resize handle (cards / character) ────────────────────────────────────
+
+  addResizeHandle(el, slide) {
+    const handle = document.createElement('div');
+    handle.className = 'layout-resize-handle';
+    handle.title = 'Drag to resize width';
+
+    handle.addEventListener('mousedown', e => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      this.pushUndo();
+
+      const scale  = this.getScale();
+      const startX = e.clientX;
+      const startW = el.offsetWidth;
+
+      el.classList.add('layout-dragging');
+
+      const onMove = ev => {
+        const dx   = (ev.clientX - startX) / scale;
+        const newW = Math.max(80, startW + dx);
+        el.style.width = ((newW / STAGE_W) * 100).toFixed(2) + '%';
+
+        const eRect = el.getBoundingClientRect();
+        const sRect = document.getElementById('stage').getBoundingClientRect();
+        const posX  = (eRect.left - sRect.left) / scale;
+        const posY  = (eRect.top  - sRect.top)  / scale;
+        this.showInfo(el, posX, posY, slide.id, newW);
+      };
+
+      const onUp = () => {
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup',   onUp);
+        el.classList.remove('layout-dragging');
+
+        const wPct = ((el.offsetWidth / STAGE_W) * 100).toFixed(2) + '%';
+        const posKey = '_' + el.dataset.editable + 'Pos';
+        this.mergePosMod(slide.id, posKey, { width: wPct });
+      };
+
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup',   onUp);
+    });
+
+    el.appendChild(handle);
+  }
+
+  // ─── Button drag + resize ──────────────────────────────────────────────────
+
+  makeButtonEditable(el, slide) {
+    const btnKey = el.dataset.editableBtn;
+    const DRAG_THRESHOLD = 4;
+
+    el.addEventListener('mousedown', e => {
+      if (e.target.classList.contains('layout-resize-handle')) return;
+      e.stopPropagation();
+
+      const scale   = this.getScale();
+      const startMX = e.clientX;
+      const startMY = e.clientY;
+      const mat     = new DOMMatrix(getComputedStyle(el).transform);
+      const baseDx  = mat.m41;
+      const baseDy  = mat.m42;
+
+      let moved = false;
+
+      const onMove = ev => {
+        const dx = (ev.clientX - startMX) / scale;
+        const dy = (ev.clientY - startMY) / scale;
+        if (!moved && Math.sqrt(dx * dx + dy * dy) > DRAG_THRESHOLD) {
+          moved = true;
+          this.pushUndo();
+          el.classList.add('layout-dragging');
+        }
+        if (!moved) return;
+        el.style.transform = `translate(${(baseDx + dx).toFixed(1)}px, ${(baseDy + dy).toFixed(1)}px)`;
+      };
+
+      const onUp = () => {
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup',   onUp);
+        el.classList.remove('layout-dragging');
+        if (!moved) {
+          // It was a click — open the wiring panel
+          this.selectBtn(el, slide, btnKey);
+          return;
+        }
+        const finalMat = new DOMMatrix(getComputedStyle(el).transform);
+        this.mergeBtnMod(slide.id, btnKey, {
+          dx: Math.round(finalMat.m41),
+          dy: Math.round(finalMat.m42),
+        });
+      };
+
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup',   onUp);
+    });
+
+    this.addButtonResizeHandle(el, slide, btnKey);
+  }
+
+  addButtonResizeHandle(el, slide, btnKey) {
+    const handle = document.createElement('div');
+    handle.className = 'layout-resize-handle layout-resize-handle--sm';
+    handle.title = 'Drag to resize';
+
+    handle.addEventListener('mousedown', e => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      this.pushUndo();
+
+      const scale  = this.getScale();
+      const startX = e.clientX;
+      const startW = el.offsetWidth;
+
+      el.classList.add('layout-dragging');
+
+      const onMove = ev => {
+        const dx   = (ev.clientX - startX) / scale;
+        const newW = Math.max(60, startW + dx);
+        el.style.width = newW.toFixed(0) + 'px';
+      };
+
+      const onUp = () => {
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup',   onUp);
+        el.classList.remove('layout-dragging');
+        this.mergeBtnMod(slide.id, btnKey, { width: el.style.width });
+      };
+
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup',   onUp);
+    });
+
+    el.appendChild(handle);
+  }
+
+  // ─── Legacy elements (elements-array slides) ───────────────────────────────
+
+  makeLegacyDraggable(el, def, slideId) {
+    const DRAG_THRESHOLD = 5;
+    el.addEventListener('mousedown', e => {
+      if (e.target.closest('button')) return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      const stage  = document.getElementById('stage');
+      const sRect  = stage.getBoundingClientRect();
+      const startL = parseFloat(el.style.left);
+      const startT = parseFloat(el.style.top);
+      const startX = e.clientX;
+      const startY = e.clientY;
+      let moved    = false;
+
+      const onMove = ev => {
+        const dx = ev.clientX - startX, dy = ev.clientY - startY;
+        if (!moved) {
+          if (Math.sqrt(dx * dx + dy * dy) <= DRAG_THRESHOLD) return;
+          moved = true;
+          this.pushUndo();
+          gsap.killTweensOf(el);
+          gsap.set(el, { opacity: 1, x: 0, y: 0, scale: 1 });
+          el.classList.add('layout-dragging');
+        }
+        const nx = Math.max(0, Math.min(98, startL + (dx / sRect.width)  * 100));
+        const ny = Math.max(0, Math.min(98, startT + (dy / sRect.height) * 100));
+        el.style.left = nx.toFixed(1) + '%';
+        el.style.top  = ny.toFixed(1) + '%';
+        this.showLegacyInfo(def.id || def.type, nx, ny);
+      };
+
+      const onUp = () => {
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup',   onUp);
+        el.classList.remove('layout-dragging');
+        if (!moved) { this.selectLegacyEl(el, def, slideId); return; }
+        const nx = parseFloat(el.style.left);
+        const ny = parseFloat(el.style.top);
+        const key = '_el_' + (def.id || def.type);
+        if (!this.mods[slideId]) this.mods[slideId] = {};
+        this.mods[slideId][key] = { x: nx.toFixed(1), y: ny.toFixed(1) };
+        this.persist();
+        this.updateModCount();
+      };
+
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup',   onUp);
+    });
+
+    if (def.type === 'text') {
+      el.addEventListener('dblclick', e => {
+        e.stopPropagation();
+        e.preventDefault();
+        if (el.contentEditable === 'true') return;
+        const origText = el.textContent;
+        el.contentEditable = 'true';
+        el.classList.add('layout-editing');
+        el.focus();
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(range);
+
+        const commit = () => {
+          el.contentEditable = 'false';
+          el.classList.remove('layout-editing');
+          const newText = el.innerText.trim() || origText;
+          el.textContent = newText;
+          const slide = this.engine.slideMap[slideId];
+          if (slide) {
+            const elDef = (slide.elements || []).find(d => d.id === def.id);
+            if (elDef) {
+              elDef.content = newText;
+              def.content = newText;
+              this.saveMod(slideId, 'elements', JSON.parse(JSON.stringify(slide.elements)));
+            }
+          }
+        };
+        el.addEventListener('blur', commit, { once: true });
+        el.addEventListener('keydown', ev => {
+          if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); el.blur(); }
+          if (ev.key === 'Escape') { el.textContent = origText; el.blur(); }
+        }, { once: true });
+      });
+    }
+  }
+
+  selectLegacyEl(el, def, slideId) {
+    if (this.selectedLegacyEl && this.selectedLegacyEl !== el) {
+      this.selectedLegacyEl.classList.remove('lp-el-selected');
+    }
+    if (this.selectedDraggableEl) {
+      this.selectedDraggableEl.classList.remove('lp-el-selected');
+      this.selectedDraggableEl = null;
+      this.selectedDraggableSlide = null;
+    }
+    this.selectedLegacyEl = el;
+    this.selectedLegacyDef = def;
+    this.selectedLegacySlideId = slideId;
+    el.classList.add('lp-el-selected');
+    document.getElementById('lp-overlay-opts')?.classList.add('hidden');
+
+    const panel = document.getElementById('lp-element-opts');
+    if (panel) {
+      panel.classList.remove('hidden');
+      document.getElementById('eo-el-name').textContent = def.id || def.type;
+      const enterSel = document.getElementById('eo-enter');
+      if (enterSel) enterSel.value = def.enter ?? 'fade';
+      const delayIn = document.getElementById('eo-delay');
+      if (delayIn) delayIn.value = def.delay ?? 0;
+    }
+  }
+
+  // ─── Text editing ──────────────────────────────────────────────────────────
+
+  makeTextEditable(el, slide) {
+    el.title = 'Click to select · Double-click to edit';
+
+    el.addEventListener('click', e => {
+      e.stopPropagation();
+      if (el.contentEditable !== 'true') this.selectTextEl(el, slide);
+    });
+
+    el.addEventListener('dblclick', e => {
+      e.stopPropagation();
+      e.preventDefault();
+      if (el.contentEditable === 'true') return;
+
+      const origText = el.textContent;
+      el.contentEditable = 'true';
+      el.classList.add('layout-editing');
+      el.focus();
+
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+
+      let done = false;
+
+      const commit = () => {
+        if (done) return;
+        done = true;
+        el.removeEventListener('blur', commit);
+        el.contentEditable = 'false';
+        el.classList.remove('layout-editing');
+        const newText = el.innerText.trim();
+        el.textContent = newText || origText;
+        if (newText && newText !== origText) {
+          this.saveMod(slide.id, el.dataset.editableText, newText);
+        }
+        // Re-apply text styles (textContent wipes inline style on some browsers)
+        this.reapplyTextStyle(el, slide);
+      };
+
+      const revert = () => {
+        if (done) return;
+        done = true;
+        el.removeEventListener('blur', commit);
+        el.contentEditable = 'false';
+        el.classList.remove('layout-editing');
+        el.textContent = origText;
+        this.reapplyTextStyle(el, slide);
+      };
+
+      el.addEventListener('blur', commit);
+
+      el.addEventListener('keydown', function onKey(ke) {
+        if (ke.key === 'Enter' && !ke.shiftKey) {
+          ke.preventDefault();
+          el.removeEventListener('keydown', onKey);
+          el.blur();
+        }
+        if (ke.key === 'Escape') {
+          ke.preventDefault();
+          el.removeEventListener('keydown', onKey);
+          revert();
+        }
+      });
+    });
+  }
+
+  reapplyTextStyle(el, slide) {
+    const textProp = el.dataset.blockId
+      ? `_ov_${el.dataset.overlayId}|${el.dataset.blockId}`
+      : (el.dataset.editableText || ('_ov_' + el.dataset.overlayId));
+    const styles = this.mods[slide.id]?.['_textStyles']?.[textProp];
+    if (styles) Object.assign(el.style, styles);
+  }
+
+  // ─── Text controls ─────────────────────────────────────────────────────────
+
+  selectTextEl(el, slide) {
+    if (this.selectedTextEl) this.selectedTextEl.classList.remove('lp-tc-selected');
+    this.selectedTextEl = el;
+    this.selectedTextSlide = slide;
+    el.classList.add('lp-tc-selected');
+    this.refreshTextControls();
+    // Also show the Appears panel for the parent container (card, bubble, etc.)
+    const parentDraggable = el.closest('[data-editable]');
+    if (parentDraggable) this.selectDraggable(parentDraggable, slide);
+  }
+
+  hideTextControls() {
+    if (this.selectedTextEl) this.selectedTextEl.classList.remove('lp-tc-selected');
+    this.selectedTextEl = null;
+    this.selectedTextSlide = null;
+    document.getElementById('lp-text-controls')?.classList.add('hidden');
+  }
+
+  refreshTextControls() {
+    const el = this.selectedTextEl;
+    const slide = this.selectedTextSlide;
+    const panel = document.getElementById('lp-text-controls');
+    if (!panel || !el || !slide) return;
+
+    panel.classList.remove('hidden');
+
+    const textProp = el.dataset.blockId
+      ? `_ov_${el.dataset.overlayId}|${el.dataset.blockId}`
+      : (el.dataset.editableText || ('_ov_' + el.dataset.overlayId));
+    const name = document.getElementById('tc-el-name');
+    if (name) name.textContent = el.dataset.editableText || (el.dataset.blockId ? el.dataset.blockId : el.dataset.overlayId) || '';
+
+    const labelInput = document.getElementById('tc-label-input');
+    if (labelInput) labelInput.value = el.textContent || '';
+
+    const saved = this.mods[slide.id]?.['_textStyles']?.[textProp] || {};
+    const cs = getComputedStyle(el);
+
+    const isBold      = saved.fontWeight === 'bold'   || (saved.fontWeight      == null && parseInt(cs.fontWeight) >= 700);
+    const isItalic    = saved.fontStyle  === 'italic'  || (saved.fontStyle       == null && cs.fontStyle === 'italic');
+    const isUnderline = (saved.textDecoration || '').includes('underline') ||
+                        (saved.textDecoration == null && (cs.textDecorationLine || '').includes('underline'));
+    const align  = saved.textAlign || cs.textAlign || 'left';
+    const fsPx   = Math.round(parseFloat(saved.fontSize || cs.fontSize) || 16);
+    const color  = saved.color || '';
+
+    this.tcSetActive('tc-bold',      isBold);
+    this.tcSetActive('tc-italic',    isItalic);
+    this.tcSetActive('tc-underline', isUnderline);
+    this.tcSetActive('tc-left',      align === 'left'  || align === 'start');
+    this.tcSetActive('tc-center',    align === 'center');
+    this.tcSetActive('tc-right',     align === 'right' || align === 'end');
+
+    const sizeInput = document.getElementById('tc-size');
+    if (sizeInput) sizeInput.value = fsPx;
+
+    // Color swatches
+    document.querySelectorAll('.tc-swatch[data-color]').forEach(btn => {
+      btn.classList.toggle('tc-active', color.toLowerCase() === btn.dataset.color.toLowerCase());
+    });
+    const customPicker = document.getElementById('tc-color-custom');
+    if (customPicker && color && !document.querySelector(`.tc-swatch[data-color="${color}"]`)) {
+      customPicker.value = color;
+    }
+  }
+
+  tcSetActive(id, active) {
+    document.getElementById(id)?.classList.toggle('tc-active', active);
+  }
+
+  toggleTextProp(cssProp, onVal, offVal, isActiveFromComputed) {
+    const el    = this.selectedTextEl;
+    const slide = this.selectedTextSlide;
+    if (!el || !slide) return;
+    const saved   = this.mods[slide.id]?.['_textStyles']?.[el.dataset.editableText] || {};
+    const cs      = getComputedStyle(el);
+    const isActive = saved[cssProp] === onVal || (saved[cssProp] == null && isActiveFromComputed(cs));
+    this.saveTextStyle(cssProp, isActive ? offVal : onVal);
+  }
+
+  saveTextStyle(cssProp, val) {
+    const el    = this.selectedTextEl;
+    const slide = this.selectedTextSlide;
+    if (!el || !slide) return;
+
+    this.pushUndo();
+
+    const textProp = el.dataset.blockId
+      ? `_ov_${el.dataset.overlayId}|${el.dataset.blockId}`
+      : (el.dataset.editableText || ('_ov_' + el.dataset.overlayId));
+
+    el.style[cssProp] = val;
+
+    if (!this.mods[slide.id]) this.mods[slide.id] = {};
+    if (!this.mods[slide.id]['_textStyles']) this.mods[slide.id]['_textStyles'] = {};
+    if (!this.mods[slide.id]['_textStyles'][textProp]) this.mods[slide.id]['_textStyles'][textProp] = {};
+    this.mods[slide.id]['_textStyles'][textProp][cssProp] = val;
+
+    const sSlide = this.engine.slideMap[slide.id];
+    if (sSlide) {
+      if (!sSlide['_textStyles']) sSlide['_textStyles'] = {};
+      if (!sSlide['_textStyles'][textProp]) sSlide['_textStyles'][textProp] = {};
+      sSlide['_textStyles'][textProp][cssProp] = val;
+    }
+
+    this.persist();
+    this.updateModCount();
+    this.refreshTextControls();
+  }
+
+  // ─── Undo / Redo ───────────────────────────────────────────────────────────
+
+  pushUndo() {
+    this.undoStack.push(JSON.parse(JSON.stringify(this.mods)));
+    this.redoStack = [];
+    if (this.undoStack.length > 50) this.undoStack.shift();
+    this.updateUndoButtons();
+  }
+
+  undo() {
+    if (!this.undoStack.length) return;
+    this.redoStack.push(JSON.parse(JSON.stringify(this.mods)));
+    this.mods = this.undoStack.pop();
+    this.afterUndoRedo();
+  }
+
+  redo() {
+    if (!this.redoStack.length) return;
+    this.undoStack.push(JSON.parse(JSON.stringify(this.mods)));
+    this.mods = this.redoStack.pop();
+    this.afterUndoRedo();
+  }
+
+  afterUndoRedo() {
+    for (const slideId of Object.keys(this.engine.slideMap)) {
+      this.rebuildSlideInEngine(slideId);
+    }
+    this.persist();
+    this.updateModCount();
+    this.updateUndoButtons();
+    if (this.currentSlide) this.engine.renderSlide(this.currentSlide);
+  }
+
+  rebuildSlideInEngine(slideId) {
+    const slide = this.engine.slideMap[slideId];
+    const orig  = this.originalSlideData[slideId];
+    if (!slide || !orig) return;
+
+    const fresh = JSON.parse(JSON.stringify(orig));
+    for (const key of Object.keys(slide)) {
+      if (Object.prototype.hasOwnProperty.call(fresh, key)) slide[key] = fresh[key];
+      else delete slide[key];
+    }
+    for (const key of Object.keys(fresh)) {
+      if (!Object.prototype.hasOwnProperty.call(slide, key)) slide[key] = fresh[key];
+    }
+
+    const mods = this.mods[slideId];
+    if (!mods) return;
+    for (const [prop, val] of Object.entries(mods)) {
+      const v = JSON.parse(JSON.stringify(val));
+      if (prop.startsWith('_')) {
+        slide[prop] = v;
+      } else if (
+        v !== null && typeof v === 'object' && !Array.isArray(v) &&
+        slide[prop] !== null && typeof slide[prop] === 'object' && !Array.isArray(slide[prop])
+      ) {
+        this._deepMerge(slide[prop], v);
+      } else {
+        this.setDeep(slide, prop, v);
+      }
+    }
+  }
+
+  _deepMerge(target, source) {
+    for (const [k, v] of Object.entries(source)) {
+      if (v !== null && typeof v === 'object' && !Array.isArray(v) &&
+          target[k] !== null && typeof target[k] === 'object' && !Array.isArray(target[k])) {
+        this._deepMerge(target[k], v);
+      } else {
+        target[k] = v;
+      }
+    }
+  }
+
+  updateUndoButtons() {
+    const u = document.getElementById('layout-undo');
+    const r = document.getElementById('layout-redo');
+    if (u) u.disabled = this.undoStack.length === 0;
+    if (r) r.disabled = this.redoStack.length === 0;
+  }
+
+  // ─── Persistence ───────────────────────────────────────────────────────────
+
+  saveMod(slideId, prop, value) {
+    if (!this.mods[slideId]) this.mods[slideId] = {};
+    this.setDeep(this.mods[slideId], prop, value);
+    const slide = this.engine.slideMap[slideId];
+    if (slide) this.setDeep(slide, prop, value);
+    this.persist();
+    this.updateModCount();
+  }
+
+  mergePosMod(slideId, posKey, partial) {
+    if (!this.mods[slideId]) this.mods[slideId] = {};
+    if (!this.mods[slideId][posKey]) this.mods[slideId][posKey] = {};
+    Object.assign(this.mods[slideId][posKey], partial);
+
+    const slide = this.engine.slideMap[slideId];
+    if (slide) {
+      if (!slide[posKey]) slide[posKey] = {};
+      Object.assign(slide[posKey], partial);
+    }
+
+    this.persist();
+    this.updateModCount();
+  }
+
+  mergeBtnMod(slideId, btnKey, partial) {
+    if (!this.mods[slideId]) this.mods[slideId] = {};
+    if (!this.mods[slideId]['_btns']) this.mods[slideId]['_btns'] = {};
+    if (!this.mods[slideId]['_btns'][btnKey]) this.mods[slideId]['_btns'][btnKey] = {};
+    Object.assign(this.mods[slideId]['_btns'][btnKey], partial);
+
+    const slide = this.engine.slideMap[slideId];
+    if (slide) {
+      if (!slide['_btns']) slide['_btns'] = {};
+      if (!slide['_btns'][btnKey]) slide['_btns'][btnKey] = {};
+      Object.assign(slide['_btns'][btnKey], partial);
+    }
+
+    this.persist();
+    this.updateModCount();
+  }
+
+  persist() {
+    try { localStorage.setItem('hlm_layout', JSON.stringify(this.mods)); } catch(e) {}
+  }
+
+  loadFromStorage() {
+    try {
+      const s = localStorage.getItem('hlm_layout');
+      return s ? JSON.parse(s) : {};
+    } catch(e) { return {}; }
+  }
+
+  // ─── Export ────────────────────────────────────────────────────────────────
+
+  exportJSON() {
+    const data = JSON.parse(JSON.stringify(this.engine.module));
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a    = document.createElement('a');
+    a.href     = URL.createObjectURL(blob);
+    a.download = 'module.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+
+    const btn = document.getElementById('layout-export');
+    if (btn) {
+      const orig = btn.textContent;
+      btn.textContent = 'Saved!';
+      setTimeout(() => { btn.textContent = orig; }, 1800);
+    }
+  }
+
+  // ─── Panel UI ──────────────────────────────────────────────────────────────
+
+  showInfo(el, pxX, pxY, slideId, pxW) {
+    const xPct = ((pxX / STAGE_W) * 100).toFixed(1);
+    const yPct = ((pxY / STAGE_H) * 100).toFixed(1);
+    const wPct = pxW != null
+      ? ((pxW / STAGE_W) * 100).toFixed(1) + '%'
+      : ((el.offsetWidth / STAGE_W) * 100).toFixed(1) + '%';
+    const name = el.dataset.editable || el.dataset.editableText || '—';
+
+    document.getElementById('layout-props').innerHTML = `
+      <div class="lp-row"><span>Slide</span><code>${slideId}</code></div>
+      <div class="lp-row"><span>Element</span><code>${name}</code></div>
+      <div class="lp-row"><span>Left</span><code>${xPct}%</code></div>
+      <div class="lp-row"><span>Top</span><code>${yPct}%</code></div>
+      <div class="lp-row"><span>Width</span><code>${wPct}</code></div>
+    `;
+  }
+
+  showLegacyInfo(id, x, y) {
+    document.getElementById('layout-props').innerHTML = `
+      <div class="lp-row"><span>Element</span><code>${id}</code></div>
+      <div class="lp-row"><span>Left</span><code>${x.toFixed(1)}%</code></div>
+      <div class="lp-row"><span>Top</span><code>${y.toFixed(1)}%</code></div>
+    `;
+  }
+
+  updateModCount() {
+    const el = document.getElementById('layout-mod-count');
+    if (!el) return;
+    const n = Object.values(this.mods).reduce((sum, m) => sum + Object.keys(m).length, 0);
+    el.textContent = n > 0 ? `${n} change${n !== 1 ? 's' : ''} — export to save` : 'No changes yet';
+  }
+
+  // ─── Helpers ───────────────────────────────────────────────────────────────
+
+  getScale() {
+    const t = document.getElementById('stage')?.style.transform || '';
+    return parseFloat(t.replace('scale(', '')) || 1;
+  }
+
+  setDeep(obj, path, value) {
+    const parts = path.split('.');
+    let cur = obj;
+    for (let i = 0; i < parts.length - 1; i++) {
+      if (typeof cur[parts[i]] !== 'object' || cur[parts[i]] === null) cur[parts[i]] = {};
+      cur = cur[parts[i]];
+    }
+    cur[parts[parts.length - 1]] = value;
+  }
+
+  // ─── Element options (click-to-select, enter animation, delay, reset) ───────
+
+  selectDraggable(el, slide) {
+    if (this.selectedDraggableEl && this.selectedDraggableEl !== el) {
+      this.selectedDraggableEl.classList.remove('lp-el-selected');
+    }
+    // Clear stale overlay selection so saveElementEnter targets the right element
+    if (this.selectedOverlayEl) {
+      this.selectedOverlayEl.classList.remove('lp-overlay-selected');
+      this.selectedOverlayEl = null;
+      this.selectedOverlayData = null;
+      this.selectedOverlaySlide = null;
+    }
+    this.selectedDraggableEl = el;
+    this.selectedDraggableSlide = slide;
+    el.classList.add('lp-el-selected');
+    document.getElementById('lp-overlay-opts')?.classList.add('hidden');
+
+    const ENTER_PROP = { char: 'characterEnter', bubble: 'bubbleEnter', card: 'cardEnter' };
+    const DELAY_PROP = { char: 'charDelay',       bubble: 'bubbleDelay', card: 'cardDelay'  };
+    const editable   = el.dataset.editable;
+    const enterProp  = ENTER_PROP[editable];
+    const panel = document.getElementById('lp-element-opts');
+    if (!panel || !enterProp) return;
+    panel.classList.remove('hidden');
+
+    document.getElementById('eo-el-name').textContent = editable;
+    const enterSel = document.getElementById('eo-enter');
+    if (enterSel) {
+      const DEFAULT_ENTER = {
+        char:   'slide-right',
+        bubble: 'slide-up',
+        card:   slide.type === 'title' ? 'zoom-in' : slide.type === 'info' ? 'fade' : 'slide-up',
+      };
+      enterSel.value = slide[enterProp] ?? DEFAULT_ENTER[editable] ?? 'none';
+    }
+    const delayIn = document.getElementById('eo-delay');
+    if (delayIn) delayIn.value = slide[DELAY_PROP[editable]] ?? 0;
+  }
+
+  saveElementEnter(val) {
+    // Legacy elements (elements-array slides)
+    if (this.selectedLegacyEl) {
+      const def     = this.selectedLegacyDef;
+      const slideId = this.selectedLegacySlideId;
+      const slide   = this.engine.slideMap[slideId];
+      if (!def || !slide) return;
+      this.pushUndo();
+      def.enter = val;
+      const elDef = (slide.elements || []).find(d => d.id === def.id);
+      if (elDef) elDef.enter = val;
+      this.saveMod(slideId, 'elements', JSON.parse(JSON.stringify(slide.elements)));
+      this.engine.renderSlide(slide);
+      return;
+    }
+    // Overlay text elements
+    if (this.selectedOverlayEl && this.selectedOverlaySlide) {
+      const slide = this.selectedOverlaySlide;
+      const ovId  = this.selectedOverlayEl.dataset.overlayId;
+      const ov    = (slide.overlays || []).find(o => o.id === ovId);
+      if (!ov) return;
+      this.pushUndo();
+      ov.enter = val;
+      this.saveMod(slide.id, 'overlays', JSON.parse(JSON.stringify(slide.overlays)));
+      this.engine.renderSlide(slide);
+      return;
+    }
+    const el    = this.selectedDraggableEl;
+    const slide = this.selectedDraggableSlide;
+    if (!el || !slide) return;
+    const ENTER_PROP = { char: 'characterEnter', bubble: 'bubbleEnter', card: 'cardEnter' };
+    const prop = ENTER_PROP[el.dataset.editable];
+    if (!prop) return;
+    this.pushUndo();
+    slide[prop] = val;
+    this.saveMod(slide.id, prop, val);
+    this.engine.renderSlide(slide);
+  }
+
+  saveElementDelay(val) {
+    // Legacy elements (elements-array slides)
+    if (this.selectedLegacyEl) {
+      const def     = this.selectedLegacyDef;
+      const slideId = this.selectedLegacySlideId;
+      const slide   = this.engine.slideMap[slideId];
+      if (!def || !slide) return;
+      this.pushUndo();
+      def.delay = val;
+      const elDef = (slide.elements || []).find(d => d.id === def.id);
+      if (elDef) elDef.delay = val;
+      this.saveMod(slideId, 'elements', JSON.parse(JSON.stringify(slide.elements)));
+      this.engine.renderSlide(slide);
+      return;
+    }
+    // Overlay text elements
+    if (this.selectedOverlayEl && this.selectedOverlaySlide) {
+      const slide = this.selectedOverlaySlide;
+      const ovId  = this.selectedOverlayEl.dataset.overlayId;
+      const ov    = (slide.overlays || []).find(o => o.id === ovId);
+      if (!ov) return;
+      this.pushUndo();
+      ov.delay = val;
+      this.saveMod(slide.id, 'overlays', JSON.parse(JSON.stringify(slide.overlays)));
+      this.engine.renderSlide(slide);
+      return;
+    }
+    const el    = this.selectedDraggableEl;
+    const slide = this.selectedDraggableSlide;
+    if (!el || !slide) return;
+    const DELAY_PROP = { char: 'charDelay', bubble: 'bubbleDelay', card: 'cardDelay' };
+    const prop = DELAY_PROP[el.dataset.editable];
+    if (!prop) return;
+    this.pushUndo();
+    slide[prop] = val;
+    this.saveMod(slide.id, prop, val);
+    this.engine.renderSlide(slide);
+  }
+
+  resetElementPos() {
+    // Legacy elements
+    if (this.selectedLegacyEl) {
+      const def     = this.selectedLegacyDef;
+      const slideId = this.selectedLegacySlideId;
+      const slide   = this.engine.slideMap[slideId];
+      if (!def || !slide) return;
+      this.pushUndo();
+      const key = '_el_' + (def.id || def.type);
+      if (this.mods[slideId]) delete this.mods[slideId][key];
+      this.selectedLegacyEl.style.left = (def.x ?? 10) + '%';
+      this.selectedLegacyEl.style.top  = (def.y ?? 10) + '%';
+      this.persist();
+      this.updateModCount();
+      return;
+    }
+    const el    = this.selectedDraggableEl;
+    const slide = this.selectedDraggableSlide;
+    if (!el || !slide) return;
+    const posKey = '_' + el.dataset.editable + 'Pos';
+    this.pushUndo();
+    if (this.mods[slide.id]) delete this.mods[slide.id][posKey];
+    if (slide[posKey]) delete slide[posKey];
+    el.style.left = '';
+    el.style.top  = '';
+    el.style.width = '';
+    el.style.bottom = '';
+    el.style.transform = '';
+    this.persist();
+    this.updateModCount();
+  }
+
+  // ─── Rename slide ──────────────────────────────────────────────────────────
+
+  renameSlide(oldId, rawNewId) {
+    const newId = (rawNewId || '').trim().replace(/\s+/g, '-');
+    if (!newId || newId === oldId) {
+      // Restore the input to the current id if nothing changed
+      const inp = document.getElementById('lp-slide-id');
+      if (inp) inp.value = oldId || '';
+      return;
+    }
+    if (this.engine.slideMap[newId]) {
+      alert(`A slide with ID "${newId}" already exists.`);
+      const inp = document.getElementById('lp-slide-id');
+      if (inp) inp.value = oldId || '';
+      return;
+    }
+
+    this.pushUndo();
+    const slide = this.engine.slideMap[oldId];
+    slide.id = newId;
+
+    this.engine.slideMap[newId] = slide;
+    delete this.engine.slideMap[oldId];
+
+    if (this.originalSlideData[oldId]) {
+      this.originalSlideData[newId] = this.originalSlideData[oldId];
+      this.originalSlideData[newId].id = newId;
+      delete this.originalSlideData[oldId];
+    }
+
+    if (this.mods[oldId]) {
+      this.mods[newId] = this.mods[oldId];
+      delete this.mods[oldId];
+    }
+
+    if (this.flowPositions[oldId]) {
+      this.flowPositions[newId] = this.flowPositions[oldId];
+      delete this.flowPositions[oldId];
+      this.saveFlowPositions();
+    }
+
+    if (this.engine.module.startSlide === oldId) {
+      this.engine.module.startSlide = newId;
+    }
+
+    // Update all next/goto references
+    for (const s of this.engine.module.slides) {
+      if (s.next === oldId) {
+        s.next = newId;
+        if (this.mods[s.id]) this.mods[s.id]['next'] = newId;
+      }
+      (s.choices || []).forEach((c, i) => {
+        if (c.goto === oldId) {
+          c.goto = newId;
+          if (this.mods[s.id]?.choices?.[i]) this.mods[s.id].choices[i].goto = newId;
+        }
+      });
+    }
+
+    this.persist();
+    this.updateModCount();
+    const inp = document.getElementById('lp-slide-id');
+    if (inp) inp.value = newId;
+    // Re-render to re-stamp data-slide attributes on DOM elements
+    this.engine.renderSlide(slide);
+  }
+
+  // ─── Delete slide ──────────────────────────────────────────────────────────
+
+  deleteSlide() {
+    const slides = this.engine.module.slides;
+    const slide  = this.currentSlide;
+    if (!slide || slides.length <= 1) return;
+    if (!confirm(`Delete "${slide.id}"? This cannot be undone.`)) return;
+
+    const idx = slides.findIndex(s => s.id === slide.id);
+    slides.splice(idx, 1);
+    delete this.engine.slideMap[slide.id];
+    delete this.originalSlideData[slide.id];
+    if (this.mods[slide.id]) { delete this.mods[slide.id]; this.persist(); }
+
+    const newIdx = Math.min(idx, slides.length - 1);
+    this.engine.goTo(slides[newIdx].id, { skipHistory: true });
+  }
+
+  // ─── Slide options (keepLayer, characterEnter) ─────────────────────────────
+
+  refreshSlideOpts(slide) {
+    const cb = document.getElementById('lp-keep-layer');
+    const row = document.getElementById('lp-char-enter-row');
+    const sel = document.getElementById('lp-char-enter');
+    if (!cb) return;
+    cb.checked = !!slide.keepLayer;
+    row?.classList.toggle('hidden', !slide.keepLayer);
+    if (sel) sel.value = slide.characterEnter || 'none';
+    const v = slide.overlay ?? 0;
+    const slider = document.getElementById('lp-overlay-slider');
+    const valEl  = document.getElementById('lp-overlay-val');
+    if (slider) slider.value = v;
+    if (valEl)  valEl.textContent = Math.round(v * 100) + '%';
+  }
+
+  saveSlideOpt(key, value) {
+    const slide = this.currentSlide;
+    if (!slide) return;
+    this.pushUndo();
+    if (value === undefined || value === false) {
+      delete slide[key];
+      if (this.mods[slide.id]) delete this.mods[slide.id][key];
+    } else {
+      slide[key] = value;
+      this.saveMod(slide.id, key, value);
+    }
+    this.persist();
+    this.updateModCount();
+  }
+
+  // ─── Button selection / wiring ─────────────────────────────────────────────
+
+  selectBtn(el, slide, btnKey) {
+    this.selectedBtnEl = el;
+    this.selectedBtnKey = btnKey;
+    this.selectedBtnSlide = slide;
+
+    const panel = document.getElementById('lp-btn-wiring');
+    if (!panel) return;
+    panel.classList.remove('hidden');
+
+    document.getElementById('lp-btn-label').textContent = btnKey;
+
+    // Populate text input
+    const textInput = document.getElementById('lp-btn-text-input');
+    if (textInput) textInput.value = el.textContent.trim();
+
+    // Determine current goto / score
+    let currentGoto = '';
+    let currentScore = null;
+    if (btnKey === 'cta') {
+      currentGoto = slide.next || '';
+    } else if (btnKey.startsWith('choice-')) {
+      const idx = parseInt(btnKey.split('-')[1]);
+      currentGoto = slide.choices?.[idx]?.goto || '';
+      currentScore = slide.choices?.[idx]?.score ?? null;
+    }
+
+    // Score row visibility
+    const scoreRow = document.getElementById('lp-choice-score-row');
+    const scoreInput = document.getElementById('lp-choice-score');
+    if (scoreRow) scoreRow.style.display = btnKey.startsWith('choice-') ? '' : 'none';
+    if (scoreInput && currentScore != null) scoreInput.value = currentScore;
+
+    // Populate goto select
+    this.populateGotoSelect(document.getElementById('lp-btn-goto'), currentGoto);
+  }
+
+  hideBtnWiring() {
+    document.getElementById('lp-btn-wiring')?.classList.add('hidden');
+    this.selectedBtnEl = null;
+    this.selectedBtnKey = null;
+    this.selectedBtnSlide = null;
+  }
+
+  populateGotoSelect(select, currentVal) {
+    if (!select) return;
+    select.innerHTML = '<option value="">(nowhere)</option>';
+    for (const slide of this.engine.module.slides) {
+      const opt = document.createElement('option');
+      opt.value = slide.id;
+      opt.textContent = `${slide.id}  [${slide.type || 'scene'}]`;
+      if (slide.id === currentVal) opt.selected = true;
+      select.appendChild(opt);
+    }
+  }
+
+  setButtonGoto(slideId, btnKey, gotoId) {
+    this.pushUndo();
+    const slide = this.engine.slideMap[slideId];
+    if (!slide) return;
+    if (btnKey === 'cta') {
+      slide.next = gotoId;
+      this.saveMod(slideId, 'next', gotoId);
+    } else if (btnKey.startsWith('choice-')) {
+      const idx = parseInt(btnKey.split('-')[1]);
+      if (slide.choices?.[idx] != null) {
+        slide.choices[idx].goto = gotoId;
+        this.saveMod(slideId, `choices.${idx}.goto`, gotoId);
+      }
+    }
+  }
+
+  // ─── Add choice button ─────────────────────────────────────────────────────
+
+  addChoice() {
+    const slide = this.currentSlide;
+    if (!slide) return;
+    this.pushUndo();
+    if (!slide.choices) slide.choices = [];
+    if (!slide.type || slide.type === 'dialogue' || slide.type === 'info') {
+      // Promote to a choice slide if not already one
+      slide.type = 'choice';
+      if (!slide.question) slide.question = 'What do you do?';
+    }
+    slide.choices.push({ label: 'New option', goto: '' });
+    // Update originalSlideData so undo restores cleanly
+    this.originalSlideData[slide.id] = JSON.parse(JSON.stringify(slide));
+    this.saveMod(slide.id, 'choices', JSON.parse(JSON.stringify(slide.choices)));
+    if (slide.question) this.saveMod(slide.id, 'question', slide.question);
+    this.engine.renderSlide(slide);
+  }
+
+  // ─── Duplicate slide ───────────────────────────────────────────────────────
+
+  duplicateSlide() {
+    const slides = this.engine.module.slides;
+    const cur = this.currentSlide;
+    if (!cur) return;
+    const idx = slides.findIndex(s => s.id === cur.id);
+
+    const newId = cur.id + '-copy-' + Date.now().toString(36).slice(-4);
+    const newSlide = JSON.parse(JSON.stringify(cur));
+    newSlide.id = newId;
+
+    slides.splice(idx + 1, 0, newSlide);
+    this.engine.slideMap[newId] = newSlide;
+    this.originalSlideData[newId] = JSON.parse(JSON.stringify(newSlide));
+
+    // Copy mods from source slide
+    if (this.mods[cur.id]) {
+      this.mods[newId] = JSON.parse(JSON.stringify(this.mods[cur.id]));
+      this.persist();
+    }
+
+    this.engine.goTo(newId, { skipHistory: true });
+  }
+
+  // ─── Flow map ──────────────────────────────────────────────────────────────
+
+  openFlowMap() {
+    const fm = document.getElementById('flow-map');
+    if (!fm) return;
+    fm.classList.remove('hidden');
+    this.renderFlowMap();
+  }
+
+  closeFlowMap() {
+    document.getElementById('flow-map')?.classList.add('hidden');
+  }
+
+  renderFlowMap() {
+    const slides = this.engine.module.slides;
+    const NODE_W = 256, NODE_H = 144, GAP_X = 40, GAP_Y = 28;
+    const PAD = 32;
+
+    const nodesEl = document.getElementById('fm-nodes');
+    const svgEl   = document.getElementById('fm-svg');
+    if (!nodesEl || !svgEl) return;
+    nodesEl.innerHTML = '';
+    Array.from(svgEl.children).forEach(c => { if (c.tagName !== 'defs') c.remove(); });
+
+    // BFS from startSlide to compute level (column) for each slide
+    const startId = this.engine.module.startSlide || slides[0]?.id;
+    const slideMap = {};
+    for (const s of slides) slideMap[s.id] = s;
+
+    const levelMap = {};
+    const visitOrder = [];
+    const bfsQ = [startId];
+    levelMap[startId] = 0;
+    while (bfsQ.length) {
+      const id = bfsQ.shift();
+      if (!slideMap[id]) continue;
+      visitOrder.push(id);
+      const s = slideMap[id];
+      const nextLv = levelMap[id] + 1;
+      const targets = [s.next, ...(s.choices || []).map(c => c.goto)].filter(Boolean);
+      for (const t of targets) {
+        if (levelMap[t] === undefined) { levelMap[t] = nextLv; bfsQ.push(t); }
+      }
+    }
+    // Orphans at the end
+    const maxLv = Math.max(0, ...Object.values(levelMap));
+    for (const s of slides) {
+      if (levelMap[s.id] === undefined) { levelMap[s.id] = maxLv + 1; visitOrder.push(s.id); }
+    }
+
+    // Group by level, assign row within each level
+    const byLevel = {};
+    for (const id of visitOrder) {
+      const lv = levelMap[id];
+      if (!byLevel[lv]) byLevel[lv] = [];
+      byLevel[lv].push(id);
+    }
+
+    // Compute default positions (BFS layout)
+    const defaultPos = {};
+    for (const [lv, ids] of Object.entries(byLevel)) {
+      const col = parseInt(lv);
+      ids.forEach((id, row) => {
+        defaultPos[id] = {
+          x: PAD + col * (NODE_W + GAP_X),
+          y: PAD + row * (NODE_H + GAP_Y),
+        };
+      });
+    }
+
+    // Apply saved position overrides
+    const pos = {};
+    for (const slide of slides) {
+      const saved = this.flowPositions[slide.id];
+      const d = defaultPos[slide.id] || { x: PAD, y: PAD };
+      const x = saved ? saved.x : d.x;
+      const y = saved ? saved.y : d.y;
+      pos[slide.id] = { x, y, cx: x + NODE_W / 2, cy: y + NODE_H / 2 };
+    }
+
+    // Canvas size = bounding box of all nodes + padding
+    let maxX = 0, maxY = 0;
+    for (const p of Object.values(pos)) {
+      maxX = Math.max(maxX, p.x + NODE_W);
+      maxY = Math.max(maxY, p.y + NODE_H);
+    }
+    const canvasW = maxX + PAD;
+    const canvasH = maxY + PAD;
+    nodesEl.style.width  = canvasW + 'px';
+    nodesEl.style.height = canvasH + 'px';
+    svgEl.setAttribute('width',  canvasW);
+    svgEl.setAttribute('height', canvasH);
+
+    // Draw arrows: right→left for horizontal connections, bottom→top for vertical
+    const drawArrow = (fromId, toId, isChoice) => {
+      if (!pos[fromId] || !pos[toId]) return;
+      const f = pos[fromId], t = pos[toId];
+      let d;
+      const dx = t.x - (f.x + NODE_W), dy = t.cy - f.cy;
+      if (dx > -NODE_W * 0.5) {
+        // Mostly horizontal: right edge → left edge
+        const x1 = f.x + NODE_W, y1 = f.cy;
+        const x2 = t.x,           y2 = t.cy;
+        const cp = Math.max(40, Math.abs(dx) * 0.45);
+        d = `M${x1},${y1} C${x1+cp},${y1} ${x2-cp},${y2} ${x2},${y2}`;
+      } else {
+        // Mostly vertical: bottom center → top center
+        const x1 = f.cx, y1 = f.y + NODE_H;
+        const x2 = t.cx, y2 = t.y;
+        const cp = Math.max(36, Math.abs(dy) * 0.5);
+        d = `M${x1},${y1} C${x1},${y1+cp} ${x2},${y2-cp} ${x2},${y2}`;
+      }
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', d);
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', isChoice ? '#E86B3A' : '#4a7ab5');
+      path.setAttribute('stroke-width', '1.5');
+      path.setAttribute('stroke-opacity', '0.6');
+      path.setAttribute('marker-end', isChoice ? 'url(#fm-arrow-choice)' : 'url(#fm-arrow)');
+      svgEl.appendChild(path);
+    };
+
+    for (const slide of slides) {
+      if (slide.next) drawArrow(slide.id, slide.next, false);
+      for (const c of slide.choices || []) {
+        if (c.goto) drawArrow(slide.id, c.goto, true);
+      }
+    }
+
+    // Draw nodes
+    for (const slide of slides) {
+      const p = pos[slide.id];
+      const node = document.createElement('div');
+      const typeClass = 'fm-type-' + (slide.type || 'scene');
+      const isCurrent = slide.id === this.currentSlide?.id;
+      node.className = `fm-node ${typeClass}${isCurrent ? ' fm-current' : ''}`;
+      node.style.left = p.x + 'px';
+      node.style.top  = p.y + 'px';
+      node.style.width = NODE_W + 'px';
+
+      // Background thumbnail
+      if (slide.bg) {
+        node.style.backgroundImage =
+          `linear-gradient(rgba(8,14,26,0.25) 0%, rgba(8,14,26,0.72) 65%), url("${slide.bg}")`;
+        node.style.backgroundSize = 'cover';
+        node.style.backgroundPosition = 'center';
+      }
+
+      // Best text preview for this slide type
+      const preview = slide.card?.title || slide.heading || slide.question || slide.text ||
+        (slide.elements || []).find(e => e.type === 'text')?.content || '';
+      node.innerHTML = `
+        <div class="fm-node-type ${typeClass}">${slide.type || 'scene'}</div>
+        <div class="fm-node-id">${slide.id}</div>
+        ${preview ? `<div class="fm-node-text">${preview.slice(0, 90)}</div>` : ''}
+      `;
+
+      // Click to navigate
+      node.addEventListener('click', ev => {
+        if (ev.target.closest('.fm-node') === node && !node._wasDragged) {
+          this.closeFlowMap();
+          this.engine.goTo(slide.id, { skipHistory: true });
+        }
+      });
+
+      // Drag nodes to rearrange
+      this.makeFlowNodeDraggable(node, slide.id, pos, svgEl, nodesEl);
+
+      nodesEl.appendChild(node);
+    }
+  }
+
+  makeFlowNodeDraggable(node, slideId, pos, svgEl, nodesEl) {
+    const THRESHOLD = 4;
+    node.addEventListener('mousedown', e => {
+      if (e.button !== 0) return;
+      e.stopPropagation();
+      const startMX = e.clientX, startMY = e.clientY;
+      const startX  = pos[slideId].x,  startY  = pos[slideId].y;
+      let moved = false;
+
+      const onMove = ev => {
+        const dx = ev.clientX - startMX;
+        const dy = ev.clientY - startMY;
+        if (!moved && Math.sqrt(dx*dx + dy*dy) <= THRESHOLD) return;
+        moved = true;
+        node._wasDragged = true;
+        const nx = Math.max(0, startX + dx);
+        const ny = Math.max(0, startY + dy);
+        pos[slideId].x = nx; pos[slideId].y = ny;
+        pos[slideId].cx = nx + parseInt(node.style.width) / 2;
+        pos[slideId].cy = ny + node.offsetHeight / 2;
+        node.style.left = nx + 'px';
+        node.style.top  = ny + 'px';
+        // Redraw arrows
+        Array.from(svgEl.children).forEach(c => { if (c.tagName !== 'defs') c.remove(); });
+        const slides = this.engine.module.slides;
+        for (const s of slides) {
+          if (s.next && pos[s.id] && pos[s.next]) this._drawFMArrow(svgEl, pos[s.id], pos[s.next], false, parseInt(node.style.width), node.offsetHeight);
+          for (const c of s.choices || []) {
+            if (c.goto && pos[s.id] && pos[c.goto]) this._drawFMArrow(svgEl, pos[s.id], pos[c.goto], true, parseInt(node.style.width), node.offsetHeight);
+          }
+        }
+        // Expand canvas if needed
+        let maxX = 0, maxY = 0;
+        for (const p of Object.values(pos)) { maxX = Math.max(maxX, p.x + parseInt(node.style.width)); maxY = Math.max(maxY, p.y + node.offsetHeight); }
+        nodesEl.style.width  = (maxX + 28) + 'px';
+        nodesEl.style.height = (maxY + 28) + 'px';
+        svgEl.setAttribute('width',  maxX + 28);
+        svgEl.setAttribute('height', maxY + 28);
+      };
+
+      const onUp = () => {
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup',   onUp);
+        if (moved) {
+          this.flowPositions[slideId] = { x: pos[slideId].x, y: pos[slideId].y };
+          this.saveFlowPositions();
+          setTimeout(() => { node._wasDragged = false; }, 100);
+        }
+      };
+
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup',   onUp);
+    });
+  }
+
+  _drawFMArrow(svgEl, f, t, isChoice, nodeW, nodeH) {
+    const x1 = f.cx, y1 = f.y + nodeH;
+    const x2 = t.cx, y2 = t.y;
+    const cp = Math.max(36, Math.abs(y2 - y1) * 0.5);
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', `M${x1},${y1} C${x1},${y1+cp} ${x2},${y2-cp} ${x2},${y2}`);
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', isChoice ? '#E86B3A' : '#4a7ab5');
+    path.setAttribute('stroke-width', '1.5');
+    path.setAttribute('stroke-opacity', '0.6');
+    path.setAttribute('marker-end', isChoice ? 'url(#fm-arrow-choice)' : 'url(#fm-arrow)');
+    svgEl.appendChild(path);
+  }
+
+  loadFlowPositions() {
+    try { return JSON.parse(localStorage.getItem('hlm_flow') || '{}'); } catch { return {}; }
+  }
+
+  saveFlowPositions() {
+    try { localStorage.setItem('hlm_flow', JSON.stringify(this.flowPositions)); } catch {}
+  }
+
+  // ─── Text presets ──────────────────────────────────────────────────────────
+
+  applyPreset(styles) {
+    const el    = this.selectedTextEl;
+    const slide = this.selectedTextSlide;
+    if (!el || !slide) return;
+    this.pushUndo();
+    const textProp = el.dataset.editableText || ('_ov_' + el.dataset.overlayId);
+    for (const [prop, val] of Object.entries(styles)) {
+      el.style[prop] = val;
+      if (!this.mods[slide.id]) this.mods[slide.id] = {};
+      if (!this.mods[slide.id]['_textStyles']) this.mods[slide.id]['_textStyles'] = {};
+      if (!this.mods[slide.id]['_textStyles'][textProp]) this.mods[slide.id]['_textStyles'][textProp] = {};
+      this.mods[slide.id]['_textStyles'][textProp][prop] = val;
+      const sSlide = this.engine.slideMap[slide.id];
+      if (sSlide) {
+        if (!sSlide['_textStyles']) sSlide['_textStyles'] = {};
+        if (!sSlide['_textStyles'][textProp]) sSlide['_textStyles'][textProp] = {};
+        sSlide['_textStyles'][textProp][prop] = val;
+      }
+    }
+    this.persist();
+    this.updateModCount();
+    this.refreshTextControls();
+  }
+
+  // ─── Image browser ─────────────────────────────────────────────────────────
+
+  async loadImages() {
+    try {
+      const r = await fetch('images/');
+      if (!r.ok) throw new Error('no listing');
+      const html = await r.text();
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(html, 'text/html');
+      const exts = /\.(png|jpg|jpeg|gif|webp|svg)$/i;
+      this.imageList = Array.from(doc.querySelectorAll('a[href]'))
+        .map(a => a.getAttribute('href'))
+        .filter(h => exts.test(h) && !h.startsWith('?') && !h.startsWith('/'))
+        .map(h => 'images/' + h.replace(/^images\//, ''));
+      this.renderImageGrid();
+    } catch {
+      const grid = document.getElementById('lp-img-grid');
+      if (grid) grid.innerHTML = '<p class="lp-img-empty">Run a local server to browse images</p>';
+    }
+  }
+
+  renderImageGrid() {
+    const grid = document.getElementById('lp-img-grid');
+    if (!grid) return;
+    if (!this.imageList.length) {
+      grid.innerHTML = '<p class="lp-img-empty">No images found</p>';
+      return;
+    }
+    grid.innerHTML = '';
+    for (const src of this.imageList) {
+      const img = document.createElement('img');
+      img.src = src;
+      img.className = 'lp-img-thumb';
+      img.title = src;
+      img.addEventListener('click', () => this.handleImageClick(src));
+      grid.appendChild(img);
+    }
+  }
+
+  handleImageClick(src) {
+    if (!this.currentSlide) return;
+    if (this.imgMode === 'bg') {
+      this.setBackground(src);
+    } else if (this.imgMode === 'char') {
+      this.addImageOverlay(src, true);
+    } else {
+      this.addImageOverlay(src, false);
+    }
+  }
+
+  setBackground(src) {
+    const slide = this.currentSlide;
+    if (!slide) return;
+    this.pushUndo();
+    slide.bg = src;
+    if (slide.bgEffect) {
+      slide.bgEffect = null;
+      this.saveMod(slide.id, 'bgEffect', null);
+      const bgEl = document.getElementById('bg-layer');
+      gsap.killTweensOf(bgEl);
+      gsap.set(bgEl, { scale: 1, x: 0, y: 0 });
+    }
+    document.getElementById('bg-layer').style.backgroundImage = `url("${src}")`;
+    this.saveMod(slide.id, 'bg', src);
+  }
+
+  addImageOverlay(src, asChar) {
+    const slide = this.currentSlide;
+    if (!slide) return;
+    this.pushUndo();
+    if (!slide.overlays) slide.overlays = [];
+    const id = 'ov-' + Date.now();
+    const ov = { id, type: 'image', src, x: '20%', y: '20%', w: asChar ? '22%' : '30%' };
+    slide.overlays.push(ov);
+    this.saveMod(slide.id, 'overlays', JSON.parse(JSON.stringify(slide.overlays)));
+    this.engine.renderSlide(slide);
+  }
+
+  addTextOverlay() {
+    const slide = this.currentSlide;
+    if (!slide) return;
+    this.pushUndo();
+    if (!slide.overlays) slide.overlays = [];
+
+    // Place new text below the lowest existing element, with a comfortable gap
+    let maxYPct = 8;
+    for (const el of slide.elements || []) {
+      const yPct = typeof el.y === 'number' ? el.y : parseFloat(el.y) || 0;
+      maxYPct = Math.max(maxYPct, yPct + 14);
+    }
+    for (const ov of slide.overlays) {
+      const yPct = parseFloat(ov.y) || 0;
+      maxYPct = Math.max(maxYPct, yPct + 14);
+    }
+    const newY = Math.min(maxYPct + 4, 80);
+
+    const id = 'ov-' + Date.now();
+    const ov = { id, type: 'text', text: 'New text', style: 'body', x: '7%', y: newY.toFixed(0) + '%', w: '50%' };
+    slide.overlays.push(ov);
+    this.saveMod(slide.id, 'overlays', JSON.parse(JSON.stringify(slide.overlays)));
+    this.engine.renderSlide(slide);
+  }
+
+  addNewSlide() {
+    const slides = this.engine.module.slides;
+    const cur = this.currentSlide;
+    const idx = cur ? slides.findIndex(s => s.id === cur.id) : slides.length - 1;
+    const newId = 'slide-' + Date.now();
+    const newSlide = {
+      id: newId,
+      bg: cur?.bg || '',
+      overlay: 0,
+      overlays: [],
+      elements: [],
+    };
+    slides.splice(idx + 1, 0, newSlide);
+    this.engine.slideMap[newId] = newSlide;
+    this.originalSlideData[newId] = JSON.parse(JSON.stringify(newSlide));
+    this.engine.goTo(newId, { skipHistory: true });
+  }
+
+  // ─── Overlay drag / edit ───────────────────────────────────────────────────
+
+  makeOverlayEditable(el, slide, ov) {
+    const ovId    = ov.id;
+    const freshOv = () => (slide.overlays || []).find(o => o.id === ovId);
+
+    // Drag
+    el.addEventListener('mousedown', e => {
+      if (e.target.classList.contains('layout-resize-handle')) return;
+      if (e.target.closest('.overlay-block')) return;
+      if (el.contentEditable === 'true') return; // allow native caret positioning while editing
+      e.preventDefault();
+      e.stopPropagation();
+      const cur = freshOv();
+      if (cur) this.selectOverlay(el, slide, cur);
+      this.pushUndo();
+
+      const scale  = this.getScale();
+      const stage  = document.getElementById('stage');
+      const sRect  = stage.getBoundingClientRect();
+      const eRect  = el.getBoundingClientRect();
+      const startElX = (eRect.left - sRect.left) / scale;
+      const startElY = (eRect.top  - sRect.top)  / scale;
+      const startMX  = e.clientX;
+      const startMY  = e.clientY;
+      el.classList.add('layout-dragging');
+      stage.classList.add('is-dragging');
+
+      const onMove = ev => {
+        const dx = (ev.clientX - startMX) / scale;
+        const dy = (ev.clientY - startMY) / scale;
+        el.style.left = (((startElX + dx) / STAGE_W) * 100).toFixed(2) + '%';
+        el.style.top  = (((startElY + dy) / STAGE_H) * 100).toFixed(2) + '%';
+      };
+
+      const onUp = () => {
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup',   onUp);
+        el.classList.remove('layout-dragging');
+        stage.classList.remove('is-dragging');
+        const sRect2 = document.getElementById('stage').getBoundingClientRect();
+        const eRect2 = el.getBoundingClientRect();
+        const live = freshOv();
+        if (live) {
+          live.x = (((eRect2.left - sRect2.left) / this.getScale() / STAGE_W) * 100).toFixed(2) + '%';
+          live.y = (((eRect2.top  - sRect2.top)  / this.getScale() / STAGE_H) * 100).toFixed(2) + '%';
+        }
+        this.saveMod(slide.id, 'overlays', JSON.parse(JSON.stringify(slide.overlays)));
+      };
+
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup',   onUp);
+    });
+
+    // Resize handle
+    const handle = document.createElement('div');
+    handle.className = 'layout-resize-handle';
+    handle.addEventListener('mousedown', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.pushUndo();
+      const scale  = this.getScale();
+      const startX = e.clientX;
+      const startW = el.offsetWidth;
+      el.classList.add('layout-dragging');
+
+      const onMove = ev => {
+        const newW = Math.max(40, startW + (ev.clientX - startX) / scale);
+        el.style.width = ((newW / STAGE_W) * 100).toFixed(2) + '%';
+      };
+      const onUp = () => {
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup',   onUp);
+        el.classList.remove('layout-dragging');
+        const live = freshOv();
+        if (live) live.w = el.style.width;
+        this.saveMod(slide.id, 'overlays', JSON.parse(JSON.stringify(slide.overlays)));
+      };
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup',   onUp);
+    });
+    el.appendChild(handle);
+
+    // Click / dblclick for text overlays
+    if (ov.type === 'text') {
+      if (ov.blocks?.length) {
+        // Multi-block: click on container (not a block) just selects for box styling
+        el.addEventListener('click', e => {
+          e.stopPropagation();
+          if (e.target.closest('.overlay-block')) return;
+          const cur = freshOv();
+          if (cur) { this.selectOverlay(el, slide, cur); this.refreshOverlayOpts(cur); }
+          this.hideTextControls();
+        });
+        // Wire each block for click (text style) and dblclick (inline edit)
+        el.querySelectorAll('.overlay-block').forEach(blockEl => {
+          this.makeBlockEditable(blockEl, slide, ovId);
+        });
+      } else {
+        // Single-text overlay
+        el.addEventListener('click', e => {
+          e.stopPropagation();
+          const cur = freshOv();
+          if (cur) this.selectOverlayTextEl(el, slide, cur);
+        });
+        el.addEventListener('dblclick', e => {
+          e.stopPropagation();
+          e.preventDefault();
+          if (el.contentEditable === 'true') return;
+          // Remove resize handle before editing so it isn't part of editable content
+          const resizeHandle = el.querySelector('.layout-resize-handle');
+          if (resizeHandle) el.removeChild(resizeHandle);
+          const origText = el.textContent;
+          el.contentEditable = 'true';
+          el.classList.add('layout-editing');
+          el.focus();
+          let done = false;
+          const commit = () => {
+            if (done) return;
+            done = true;
+            el.removeEventListener('blur', commit);
+            el.contentEditable = 'false';
+            el.classList.remove('layout-editing');
+            const newText = el.innerText.trim() || origText;
+            el.textContent = newText;
+            if (resizeHandle) el.appendChild(resizeHandle); // restore handle
+            const live = freshOv();
+            if (live) live.text = newText;
+            this.saveMod(slide.id, 'overlays', JSON.parse(JSON.stringify(slide.overlays)));
+            const labelInput = document.getElementById('tc-label-input');
+            if (labelInput && this.selectedTextEl === el) labelInput.value = newText;
+          };
+          const revert = () => {
+            if (done) return;
+            done = true;
+            el.removeEventListener('blur', commit);
+            el.contentEditable = 'false';
+            el.classList.remove('layout-editing');
+            el.textContent = origText;
+            if (resizeHandle) el.appendChild(resizeHandle); // restore handle
+          };
+          el.addEventListener('blur', commit);
+          el.addEventListener('keydown', function onKey(ke) {
+            if (ke.key === 'Enter' && !ke.shiftKey) { ke.preventDefault(); el.removeEventListener('keydown', onKey); el.blur(); }
+            if (ke.key === 'Escape') { ke.preventDefault(); el.removeEventListener('keydown', onKey); revert(); }
+          });
+        });
+      }
+    }
+  }
+
+  selectOverlayTextEl(el, slide, ov) {
+    if (this.selectedTextEl) this.selectedTextEl.classList.remove('lp-tc-selected');
+    this.selectedTextEl = el;
+    this.selectedTextSlide = slide;
+    el.classList.add('lp-tc-selected');
+    // Clear stale draggable selection
+    if (this.selectedDraggableEl) {
+      this.selectedDraggableEl.classList.remove('lp-el-selected');
+      this.selectedDraggableEl = null;
+      this.selectedDraggableSlide = null;
+    }
+    this.selectOverlay(el, slide, ov);
+    this.refreshTextControls();
+    // Show Appears panel
+    const animPanel = document.getElementById('lp-element-opts');
+    if (animPanel) {
+      animPanel.classList.remove('hidden');
+      const nameEl = document.getElementById('eo-el-name');
+      if (nameEl) nameEl.textContent = ov.id;
+      const enterSel = document.getElementById('eo-enter');
+      if (enterSel) enterSel.value = ov.enter ?? 'fade';
+      const delayIn = document.getElementById('eo-delay');
+      if (delayIn) delayIn.value = ov.delay ?? 0;
+    }
+    // Show box styling panel
+    this.refreshOverlayOpts(ov);
+  }
+
+  refreshOverlayOpts(ov) {
+    const panel = document.getElementById('lp-overlay-opts');
+    if (!panel) return;
+    panel.classList.remove('hidden');
+    const nameEl = document.getElementById('oo-el-name');
+    if (nameEl) nameEl.textContent = ov.id;
+    const pointerSel = document.getElementById('oo-pointer');
+    if (pointerSel) pointerSel.value = ov.pointer ?? 'none';
+    const radiusSel = document.getElementById('oo-radius');
+    if (radiusSel) radiusSel.value = ov.borderRadius != null ? String(ov.borderRadius) : '12';
+    document.querySelectorAll('.oo-swatch[data-oo-prop="bgColor"]').forEach(b => {
+      b.classList.toggle('tc-active', b.dataset.ooVal === (ov.bgColor ?? null));
+    });
+    document.querySelectorAll('.oo-swatch[data-oo-prop="borderColor"]').forEach(b => {
+      b.classList.toggle('tc-active', b.dataset.ooVal === (ov.borderColor ?? null));
+    });
+
+    // Block list — only for text overlays
+    const blockSection = document.getElementById('oo-blocks-section');
+    const blocksList   = document.getElementById('oo-blocks-list');
+    if (!blockSection || !blocksList) return;
+    if (ov.type !== 'text') { blockSection.style.display = 'none'; return; }
+    blockSection.style.display = '';
+    blocksList.innerHTML = '';
+    (ov.blocks || []).forEach((block, idx) => {
+      const row = document.createElement('div');
+      row.className = 'oo-block-row';
+      const preview = document.createElement('span');
+      preview.className = 'oo-block-preview';
+      preview.textContent = block.text || '(empty)';
+      const styleSel = document.createElement('select');
+      styleSel.className = 'lp-select oo-block-style';
+      styleSel.dataset.blockIdx = idx;
+      ['label','speech','body','caption','heading'].forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s; opt.textContent = s.charAt(0).toUpperCase() + s.slice(1);
+        styleSel.appendChild(opt);
+      });
+      styleSel.value = block.style || 'body';
+      styleSel.addEventListener('change', () => this.changeBlockStyle(ov, idx, styleSel.value));
+      const delBtn = document.createElement('button');
+      delBtn.className = 'oo-block-del tc-btn';
+      delBtn.title = 'Remove section';
+      delBtn.textContent = '✕';
+      delBtn.addEventListener('click', () => this.deleteOverlayBlock(ov, block.id));
+      row.appendChild(preview);
+      row.appendChild(styleSel);
+      row.appendChild(delBtn);
+      blocksList.appendChild(row);
+    });
+  }
+
+  selectOverlay(el, slide, ov) {
+    if (this.selectedOverlayEl && this.selectedOverlayEl !== el) {
+      this.selectedOverlayEl.classList.remove('lp-overlay-selected');
+    }
+    this.selectedOverlayEl = el;
+    this.selectedOverlayData = ov;
+    this.selectedOverlaySlide = slide;
+    el.classList.add('lp-overlay-selected');
+  }
+
+  deleteSelected() {
+    // Hotspot element
+    if (this.selectedHotspotEl) {
+      const slide = this.selectedHotspotSlide;
+      const hsId  = this.selectedHotspotEl.dataset.hotspotId;
+      if (slide && hsId) {
+        this.pushUndo();
+        slide.hotspots = (slide.hotspots || []).filter(h => h.id !== hsId);
+        this.saveMod(slide.id, 'hotspots', JSON.parse(JSON.stringify(slide.hotspots)));
+        this.selectedHotspotEl.remove();
+        this.selectedHotspotEl = null;
+        this.selectedHotspotSlide = null;
+        document.getElementById('lp-hotspot-opts')?.classList.add('hidden');
+      }
+      return;
+    }
+    // Legacy element (elements-array slides)
+    if (this.selectedLegacyEl) {
+      const def     = this.selectedLegacyDef;
+      const slideId = this.selectedLegacySlideId;
+      const slide   = this.engine.slideMap[slideId];
+      if (slide) {
+        this.pushUndo();
+        slide.elements = (slide.elements || []).filter(d => d.id !== def.id);
+        this.saveMod(slideId, 'elements', JSON.parse(JSON.stringify(slide.elements)));
+        this.selectedLegacyEl.remove();
+        this.selectedLegacyEl = null;
+        this.selectedLegacyDef = null;
+        this.selectedLegacySlideId = null;
+        document.getElementById('lp-element-opts')?.classList.add('hidden');
+      }
+      return;
+    }
+    // Overlay element
+    const el = this.selectedOverlayEl;
+    const slide = this.selectedOverlaySlide;
+    if (!el || !slide) return;
+    const ovId = el.dataset.overlayId;
+    if (!ovId) return;
+    this.pushUndo();
+    slide.overlays = (slide.overlays || []).filter(o => o.id !== ovId);
+    this.saveMod(slide.id, 'overlays', JSON.parse(JSON.stringify(slide.overlays)));
+    this.selectedOverlayEl = null;
+    this.selectedOverlayData = null;
+    this.selectedOverlaySlide = null;
+    this.hideTextControls();
+    document.getElementById('lp-overlay-opts')?.classList.add('hidden');
+    this.engine.renderSlide(slide);
+  }
+
+  // ─── Hotspot methods ───────────────────────────────────────────────────────
+
+  addHotspot() {
+    const slide = this.currentSlide;
+    if (!slide) return;
+    this.pushUndo();
+    if (!slide.hotspots) slide.hotspots = [];
+    const hs = {
+      id:      'hs-' + Date.now(),
+      x: '20%', y: '20%',
+      w: '20%', h: '15%',
+      label:   'Hotspot',
+      tooltip: 'Click for more info',
+      popup:   { heading: 'Info', body: '' }
+    };
+    slide.hotspots.push(hs);
+    this.saveMod(slide.id, 'hotspots', JSON.parse(JSON.stringify(slide.hotspots)));
+    this.engine.renderSlide(slide);
+  }
+
+  makeHotspotEditable(el, slide, hs) {
+    const hsId    = hs.id;
+    const freshHs = () => (slide.hotspots || []).find(h => h.id === hsId);
+
+    el.addEventListener('mousedown', e => {
+      if (e.target.classList.contains('layout-resize-handle')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.selectHotspot(el, slide, freshHs() || hs);
+      this.pushUndo();
+
+      const scale    = this.getScale();
+      const stage    = document.getElementById('stage');
+      const sRect    = stage.getBoundingClientRect();
+      const eRect    = el.getBoundingClientRect();
+      const startElX = (eRect.left - sRect.left) / scale;
+      const startElY = (eRect.top  - sRect.top)  / scale;
+      const startMX  = e.clientX;
+      const startMY  = e.clientY;
+      el.classList.add('layout-dragging');
+      stage.classList.add('is-dragging');
+
+      const onMove = ev => {
+        const dx = (ev.clientX - startMX) / scale;
+        const dy = (ev.clientY - startMY) / scale;
+        el.style.left = (((startElX + dx) / STAGE_W) * 100).toFixed(2) + '%';
+        el.style.top  = (((startElY + dy) / STAGE_H) * 100).toFixed(2) + '%';
+      };
+      const onUp = () => {
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup',   onUp);
+        el.classList.remove('layout-dragging');
+        stage.classList.remove('is-dragging');
+        const sRect2 = document.getElementById('stage').getBoundingClientRect();
+        const eRect2 = el.getBoundingClientRect();
+        const live = freshHs();
+        if (live) {
+          live.x = (((eRect2.left - sRect2.left) / this.getScale() / STAGE_W) * 100).toFixed(2) + '%';
+          live.y = (((eRect2.top  - sRect2.top)  / this.getScale() / STAGE_H) * 100).toFixed(2) + '%';
+        }
+        this.saveMod(slide.id, 'hotspots', JSON.parse(JSON.stringify(slide.hotspots)));
+      };
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup',   onUp);
+    });
+
+    // Resize handle — both width and height
+    const handle = document.createElement('div');
+    handle.className = 'layout-resize-handle';
+    handle.addEventListener('mousedown', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.pushUndo();
+      const scale  = this.getScale();
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const startW = el.offsetWidth;
+      const startH = el.offsetHeight;
+      el.classList.add('layout-dragging');
+
+      const onMove = ev => {
+        const newW = Math.max(40, startW + (ev.clientX - startX) / scale);
+        const newH = Math.max(20, startH + (ev.clientY - startY) / scale);
+        el.style.width  = ((newW / STAGE_W) * 100).toFixed(2) + '%';
+        el.style.height = ((newH / STAGE_H) * 100).toFixed(2) + '%';
+      };
+      const onUp = () => {
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup',   onUp);
+        el.classList.remove('layout-dragging');
+        const live = freshHs();
+        if (live) { live.w = el.style.width; live.h = el.style.height; }
+        this.saveMod(slide.id, 'hotspots', JSON.parse(JSON.stringify(slide.hotspots)));
+      };
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup',   onUp);
+    });
+    el.appendChild(handle);
+  }
+
+  selectHotspot(el, slide, hs) {
+    if (this.selectedHotspotEl && this.selectedHotspotEl !== el) {
+      this.selectedHotspotEl.classList.remove('lp-hs-selected');
+    }
+    this.selectedHotspotEl    = el;
+    this.selectedHotspotSlide = slide;
+    el.classList.add('lp-hs-selected');
+
+    if (this.selectedDraggableEl) {
+      this.selectedDraggableEl.classList.remove('lp-el-selected');
+      this.selectedDraggableEl    = null;
+      this.selectedDraggableSlide = null;
+    }
+    if (this.selectedOverlayEl) {
+      this.selectedOverlayEl.classList.remove('lp-overlay-selected');
+      this.selectedOverlayEl    = null;
+      this.selectedOverlayData  = null;
+      this.selectedOverlaySlide = null;
+    }
+    this.hideTextControls();
+    this.hideBtnWiring();
+    document.getElementById('lp-element-opts')?.classList.add('hidden');
+    document.getElementById('lp-overlay-opts')?.classList.add('hidden');
+
+    this.refreshHotspotOpts(hs);
+  }
+
+  refreshHotspotOpts(hs) {
+    const panel = document.getElementById('lp-hotspot-opts');
+    if (!panel) return;
+    panel.classList.remove('hidden');
+    const nameEl = document.getElementById('ho-el-name');
+    if (nameEl) nameEl.textContent = hs.id;
+    const labelIn   = document.getElementById('ho-label');
+    const tipIn     = document.getElementById('ho-tooltip');
+    const headIn    = document.getElementById('ho-popup-heading');
+    const bodyIn    = document.getElementById('ho-popup-body');
+    if (labelIn) labelIn.value = hs.label   || '';
+    if (tipIn)   tipIn.value   = hs.tooltip  || '';
+    if (headIn)  headIn.value  = hs.popup?.heading || '';
+    if (bodyIn)  bodyIn.value  = hs.popup?.body    || '';
+  }
+
+  saveHotspotProp(prop, val) {
+    const el    = this.selectedHotspotEl;
+    const slide = this.selectedHotspotSlide;
+    if (!el || !slide) return;
+    const hsId = el.dataset.hotspotId;
+    const hs   = (slide.hotspots || []).find(h => h.id === hsId);
+    if (!hs) return;
+    if (prop === 'popup.heading' || prop === 'popup.body') {
+      if (!hs.popup) hs.popup = {};
+      hs.popup[prop.slice(6)] = val;
+    } else {
+      hs[prop] = val;
+      if (prop === 'label') {
+        const lbl = el.querySelector('.hotspot-label');
+        if (lbl) lbl.textContent = val;
+      } else if (prop === 'tooltip') {
+        const tip = el.querySelector('.hotspot-tooltip');
+        if (tip) tip.textContent = val;
+      }
+    }
+    this.saveMod(slide.id, 'hotspots', JSON.parse(JSON.stringify(slide.hotspots)));
+  }
+
+  // ─── Multi-block overlay methods ───────────────────────────────────────────
+
+  addOverlayBlock() {
+    const slide = this.selectedOverlaySlide;
+    const el    = this.selectedOverlayEl;
+    if (!slide || !el) return;
+    const ovId = el.dataset.overlayId;
+    const ov   = (slide.overlays || []).find(o => o.id === ovId);
+    if (!ov || ov.type !== 'text') return;
+    this.pushUndo();
+    if (!ov.blocks) {
+      // Convert single-text → multi-block
+      ov.blocks = [{ id: 'block-' + Date.now(), text: ov.text || 'Section 1', style: ov.style || 'body' }];
+      delete ov.text;
+    }
+    ov.blocks.push({ id: 'block-' + (Date.now() + 1), text: 'New section', style: 'body' });
+    this.saveMod(slide.id, 'overlays', JSON.parse(JSON.stringify(slide.overlays)));
+    this.engine.renderSlide(slide);
+    this.refreshOverlayOpts(ov);
+  }
+
+  deleteOverlayBlock(ov, blockId) {
+    const slide = this.selectedOverlaySlide;
+    const el    = this.selectedOverlayEl;
+    if (!slide || !el) return;
+    const live = (slide.overlays || []).find(o => o.id === ov.id);
+    if (!live?.blocks) return;
+    if (live.blocks.length <= 1) {
+      // Revert to single-text when last block removed
+      live.text = live.blocks[0]?.text || '';
+      delete live.blocks;
+    } else {
+      live.blocks = live.blocks.filter(b => b.id !== blockId);
+    }
+    this.pushUndo();
+    this.saveMod(slide.id, 'overlays', JSON.parse(JSON.stringify(slide.overlays)));
+    this.engine.renderSlide(slide);
+    this.refreshOverlayOpts(live);
+  }
+
+  changeBlockStyle(ov, blockIdx, style) {
+    const slide = this.selectedOverlaySlide;
+    if (!slide) return;
+    const live = (slide.overlays || []).find(o => o.id === ov.id);
+    if (!live?.blocks?.[blockIdx]) return;
+    this.pushUndo();
+    live.blocks[blockIdx].style = style;
+    this.saveMod(slide.id, 'overlays', JSON.parse(JSON.stringify(slide.overlays)));
+    this.engine.renderSlide(slide);
+  }
+
+  makeBlockEditable(blockEl, slide, ovId) {
+    blockEl.addEventListener('click', e => {
+      e.stopPropagation();
+      const ov = (slide.overlays || []).find(o => o.id === ovId);
+      if (ov) {
+        this.selectedOverlayData = ov;
+        this.refreshOverlayOpts(ov);
+      }
+      // Select block for text formatting
+      if (this.selectedTextEl) this.selectedTextEl.classList.remove('lp-tc-selected');
+      this.selectedTextEl   = blockEl;
+      this.selectedTextSlide = slide;
+      blockEl.classList.add('lp-tc-selected');
+      this.refreshTextControls();
+    });
+
+    blockEl.addEventListener('dblclick', e => {
+      e.stopPropagation();
+      e.preventDefault();
+      if (blockEl.contentEditable === 'true') return;
+      const origText = blockEl.textContent;
+      blockEl.contentEditable = 'true';
+      blockEl.classList.add('layout-editing');
+      blockEl.focus();
+      let done = false;
+      const commit = () => {
+        if (done) return;
+        done = true;
+        blockEl.removeEventListener('blur', commit);
+        blockEl.contentEditable = 'false';
+        blockEl.classList.remove('layout-editing');
+        const newText = blockEl.innerText.trim() || origText;
+        blockEl.textContent = newText;
+        const ov = (slide.overlays || []).find(o => o.id === ovId);
+        const block = ov?.blocks?.find(b => b.id === blockEl.dataset.blockId);
+        if (block) {
+          block.text = newText;
+          this.saveMod(slide.id, 'overlays', JSON.parse(JSON.stringify(slide.overlays)));
+          const preview = document.querySelector(
+            `#oo-blocks-list .oo-block-row:nth-child(${ov.blocks.indexOf(block) + 1}) .oo-block-preview`
+          );
+          if (preview) preview.textContent = newText;
+        }
+        const labelInput = document.getElementById('tc-label-input');
+        if (labelInput && this.selectedTextEl === blockEl) labelInput.value = newText;
+      };
+      const revert = () => {
+        if (done) return;
+        done = true;
+        blockEl.removeEventListener('blur', commit);
+        blockEl.contentEditable = 'false';
+        blockEl.classList.remove('layout-editing');
+        blockEl.textContent = origText;
+      };
+      blockEl.addEventListener('blur', commit);
+      blockEl.addEventListener('keydown', function onKey(ke) {
+        if (ke.key === 'Enter' && !ke.shiftKey) { ke.preventDefault(); blockEl.removeEventListener('keydown', onKey); blockEl.blur(); }
+        if (ke.key === 'Escape') { ke.preventDefault(); blockEl.removeEventListener('keydown', onKey); revert(); }
+      });
+    });
+  }
+
+  // ─── Overlay box styling ───────────────────────────────────────────────────
+
+  saveOverlayStyle(prop, val) {
+    const slide = this.selectedOverlaySlide;
+    const el    = this.selectedOverlayEl;
+    if (!slide || !el) return;
+    const ovId = el.dataset.overlayId;
+    const ov   = (slide.overlays || []).find(o => o.id === ovId);
+    if (!ov) return;
+    this.selectedOverlayData = ov;
+    this.pushUndo();
+    ov[prop] = val;
+
+    // Apply change live to the DOM element without a full re-render
+    if (el) {
+      if (prop === 'bgColor') {
+        el.style.background = val === 'none' ? 'transparent' : val;
+        if (val !== 'none') el.style.setProperty('--ov-bg', val);
+        else el.style.removeProperty('--ov-bg');
+      } else if (prop === 'borderColor') {
+        el.style.border = val === 'none' ? '' : `${ov.borderWidth || 2}px solid ${val}`;
+      } else if (prop === 'borderRadius') {
+        el.style.borderRadius = val + 'px';
+      } else if (prop === 'pointer') {
+        el.classList.remove('overlay-pointer-left', 'overlay-pointer-right');
+        if (val !== 'none') el.classList.add(`overlay-pointer-${val}`);
+      }
+    }
+
+    this.saveMod(slide.id, 'overlays', JSON.parse(JSON.stringify(slide.overlays)));
+    this.refreshOverlayOpts(ov);
+  }
+}

@@ -1,54 +1,103 @@
 {
   "title": "A Shift in Understanding",
   "startSlide": "intro",
+
+  "protagonist": {
+    "name": "You",
+    "avatar": ""
+  },
+
+  "characters": {
+    "clara": {
+      "name": "Clara",
+      "emotions": {
+        "waving":  "images/clara-waving.png",
+        "neutral": "images/Clara Standing.png",
+        "happy":   "images/Clara Standing.png"
+      }
+    },
+    "mr-james": {
+      "name": "Mr. James",
+      "emotions": {
+        "furious": "images/char-james-furious.png",
+        "angry":   "images/char-james-angry.png",
+        "neutral": "images/char-james-neutral.png",
+        "calm":    "images/char-james-calm.png"
+      }
+    },
+    "nurse-rivera": {
+      "name": "Nurse Rivera",
+      "emotions": {
+        "frustrated": "images/char-rivera-frustrated.png",
+        "neutral":    "images/char-rivera-neutral.png"
+      }
+    }
+  },
+
+  "meter": {
+    "happyFace": "",
+    "angryFace": ""
+  },
+
   "slides": [
 
     {
       "id": "intro",
-      "bg": "images/bg-hospital-entrance.jpg",
-      "bgEffect": "ken-burns",
-      "overlay": 0.52,
-      "elements": [
-        {
-          "id": "label-module",
-          "type": "text",
-          "content": "A LEARNING MODULE",
-          "style": "label",
-          "x": 50, "y": 36,
-          "center": true,
-          "enter": "fade",
-          "delay": 0.3, "duration": 1.0
-        },
-        {
-          "id": "title-main",
-          "type": "text",
-          "content": "A Shift in Understanding",
-          "style": "title",
-          "x": 50, "y": 43,
-          "w": 80,
-          "center": true,
-          "enter": "fade",
-          "delay": 0.9, "duration": 1.2
-        },
-        {
-          "id": "subtitle",
-          "type": "text",
-          "content": "Communication skills for the modern healthcare environment",
-          "style": "subtitle",
-          "x": 50, "y": 63,
-          "w": 60,
-          "center": true,
-          "enter": "fade",
-          "delay": 1.6
-        }
-      ],
-      "next": "scene-01",
-      "nextLabel": "Begin →"
+      "type": "title",
+      "bg": "images/bg-reception.png",
+      "overlay": 0.45,
+      "card": {
+        "title": "A Shift in Understanding",
+        "subtitle": "A communication training module for healthcare professionals",
+        "cta": "Begin"
+      },
+      "next": "intro-desc"
+    },
+
+    {
+      "id": "intro-desc",
+      "type": "info",
+      "bg": "images/bg-reception.png",
+      "overlay": 0.45,
+      "heading": "About this module",
+      "text": "Replace this with your own introductory description. You can edit this text directly in the module.json file, or double-click it in layout mode (?layout) to edit in place.",
+      "ctaLabel": "Start",
+      "next": "intro-clara"
+    },
+
+    {
+      "id": "intro-clara",
+      "type": "dialogue",
+      "bg": "images/bg-reception.png",
+      "overlay": 0,
+      "character": "clara",
+      "emotion": "waving",
+      "characterEnter": "slide-right",
+      "bubblePointer": "right",
+      "text": "Hi, I'm Clara! I'll be your guide through this training. We'll work through some real situations you might face on the floor — and explore what good communication actually looks like in the moment.",
+      "ctaLabel": "Let's go",
+      "next": "intro-clara-2"
+    },
+
+    {
+      "id": "intro-clara-2",
+      "type": "dialogue",
+      "bg": "images/bg-reception.png",
+      "overlay": 0,
+      "keepLayer": true,
+      "character": "clara",
+      "emotion": "waving",
+      "characterEnter": "none",
+      "bubblePointer": "right",
+      "bubbleEnter": "fade",
+      "text": "We'll work through a few common situations on the floor — and look at what good communication actually looks like in practice.",
+      "ctaLabel": "Continue",
+      "next": "scene-01"
     },
 
     {
       "id": "scene-01",
-      "bg": "images/bg-nurses-station.jpg",
+      "bg": "images/Outside Hospital Room Setting.png",
       "bgEffect": "ken-burns",
       "overlay": 0.55,
       "elements": [
@@ -66,312 +115,201 @@
           "type": "text",
           "content": "The floor is short-staffed again. You are the incoming charge nurse, and the overnight team looks exhausted.",
           "style": "body",
-          "x": 7, "y": 60,
+          "x": 7, "y": 58,
           "w": 52,
           "enter": "slide-up",
           "delay": 0.75
         }
       ],
-      "next": "char-01"
+      "next": "dialogue-01"
     },
 
     {
-      "id": "char-01",
-      "bg": "images/bg-nurses-station.jpg",
-      "overlay": 0.45,
-      "elements": [
-        {
-          "id": "char-img",
-          "type": "image",
-          "src": "images/char-nurse-a.png",
-          "x": 53, "y": 4,
-          "w": 42,
-          "enter": "slide-right",
-          "delay": 0
-        },
-        {
-          "id": "char-name",
-          "type": "text",
-          "content": "NURSE RIVERA",
-          "style": "label",
-          "x": 55, "y": 79,
-          "enter": "fade",
-          "delay": 0.5
-        },
-        {
-          "id": "char-desc",
-          "type": "text",
-          "content": "Night charge nurse. Third consecutive double shift. One hour left.",
-          "style": "caption",
-          "x": 6, "y": 72,
-          "w": 44,
-          "enter": "fade",
-          "delay": 0.9
-        }
-      ],
-      "next": "conflict-01"
+      "id": "dialogue-01",
+      "type": "dialogue",
+      "bg": "images/Hospital Room Setting.png",
+      "overlay": 0,
+      "character": "mr-james",
+      "emotion": "furious",
+      "bubblePointer": "right",
+      "text": "\"I've been waiting THREE hours. Three. I pressed that call button so many times my finger is numb. Does anyone actually work here?\"",
+      "ctaLabel": "Continue",
+      "next": "choice-01",
+      "fadeColor": "#2B4672"
     },
 
     {
-      "id": "conflict-01",
-      "bg": "images/bg-nurses-station.jpg",
-      "overlay": 0.5,
-      "elements": [
-        {
-          "id": "char-img",
-          "type": "image",
-          "src": "images/char-nurse-a.png",
-          "x": 53, "y": 4,
-          "w": 42,
-          "enter": "none"
-        },
-        {
-          "id": "speech-01",
-          "type": "text",
-          "content": "\"I'm not doing the protocol briefing right now. I've been here sixteen hours and I need to give report and go home.\"",
-          "style": "speech",
-          "x": 5, "y": 13,
-          "w": 44,
-          "enter": "fade",
-          "delay": 0.3
-        },
-        {
-          "id": "prompt-01",
-          "type": "text",
-          "content": "A new protocol briefing is required before shift change. The unit director is watching. How do you respond?",
-          "style": "body",
-          "x": 5, "y": 72,
-          "w": 56,
-          "enter": "slide-up",
-          "delay": 1.1
-        }
-      ],
+      "id": "choice-01",
+      "type": "choice",
+      "bg": "images/Hospital Room Setting.png",
+      "overlay": 0,
+      "character": "mr-james",
+      "emotion": "furious",
+      "question": "Mr. James is clearly in distress. You have limited information about why there was a delay. What do you do first?",
       "choices": [
         {
-          "label": "Acknowledge her exhaustion first, then ask for five minutes.",
-          "goto": "path-empathy-01"
+          "label": "Acknowledge the wait and apologize before asking any questions",
+          "goto": "path-empathy",
+          "score": 18
         },
         {
-          "label": "Explain that the briefing is mandatory and cannot be skipped.",
-          "goto": "path-direct-01"
+          "label": "Explain that the floor is short-staffed and the team has been doing their best",
+          "goto": "path-explain",
+          "score": -8
         },
         {
-          "label": "Offer to cover for her so she can leave immediately.",
-          "goto": "path-avoid-01"
+          "label": "Immediately promise to find out what happened and fix it",
+          "goto": "path-promise",
+          "score": -4
         }
-      ],
-      "choiceDelay": 1.8
+      ]
     },
 
     {
-      "id": "path-empathy-01",
-      "bg": "images/bg-hallway.jpg",
-      "overlay": 0.5,
+      "id": "path-empathy",
+      "bg": "images/Hospital Room Setting.png",
+      "overlay": 0.55,
       "elements": [
         {
           "id": "your-line",
           "type": "text",
-          "content": "\"I hear you — sixteen hours is brutal, and you deserve to be done. Can you give me five minutes? I want to make sure you're protected if anything comes up from overnight.\"",
+          "content": "\"Mr. James, I hear you — three hours is far too long, and I'm truly sorry. That is not the experience you should have here. I'm here now and I'm not leaving until we've addressed everything you need.\"",
           "style": "speech",
-          "x": 7, "y": 16,
-          "w": 54,
+          "x": 7, "y": 14,
+          "w": 58,
           "enter": "slide-left",
           "delay": 0.2
         },
         {
-          "id": "narrator-01",
+          "id": "narrator",
           "type": "text",
-          "content": "Rivera pauses. Her posture shifts slightly.",
+          "content": "He exhales. His shoulders drop slightly.",
           "style": "caption",
-          "x": 7, "y": 55,
+          "x": 7, "y": 58,
+          "w": 48,
+          "enter": "fade",
+          "delay": 1.2
+        }
+      ],
+      "next": "feedback-empathy"
+    },
+
+    {
+      "id": "feedback-empathy",
+      "type": "info",
+      "bg": "images/Hospital Room Setting.png",
+      "overlay": 0.72,
+      "heading": "Strong choice.",
+      "text": "You validated the patient's experience before explaining or problem-solving. Leading with acknowledgment in an emotionally escalated moment signals that you see him as a person, not a complaint to manage. This is the fastest path to de-escalation — and to trust.",
+      "ctaLabel": "Next scenario",
+      "next": "scene-02",
+      "cardEnter": "fade"
+    },
+
+    {
+      "id": "path-explain",
+      "bg": "images/Hospital Room Setting.png",
+      "overlay": 0.55,
+      "elements": [
+        {
+          "id": "your-line",
+          "type": "text",
+          "content": "\"I understand your frustration. We're short-staffed today and the team has been doing everything they can to keep up.\"",
+          "style": "speech",
+          "x": 7, "y": 14,
+          "w": 58,
+          "enter": "slide-left",
+          "delay": 0.2
+        },
+        {
+          "id": "narrator",
+          "type": "text",
+          "content": "His jaw tightens. He grips the call button again.",
+          "style": "caption",
+          "x": 7, "y": 58,
           "w": 48,
           "enter": "fade",
           "delay": 1.1
-        },
-        {
-          "id": "her-reply",
-          "type": "text",
-          "content": "\"...Fine. Five minutes.\"",
-          "style": "speech",
-          "x": 7, "y": 65,
-          "w": 36,
-          "enter": "fade",
-          "delay": 1.9
         }
       ],
-      "next": "path-empathy-feedback"
+      "next": "feedback-explain"
     },
 
     {
-      "id": "path-empathy-feedback",
-      "bg": "images/bg-hallway.jpg",
-      "overlay": 0.65,
-      "elements": [
-        {
-          "id": "feedback-label",
-          "type": "text",
-          "content": "ANALYSIS",
-          "style": "label",
-          "x": 50, "y": 18,
-          "center": true,
-          "enter": "fade",
-          "delay": 0.2
-        },
-        {
-          "id": "feedback-text",
-          "type": "typewriter",
-          "content": "Strong choice. You validated Rivera's experience before making your ask — a core de-escalation technique. By framing the briefing as protection for her rather than compliance for you, you recast the request as collaborative. In high-stress clinical environments, acknowledgment of emotional state is often the fastest path to cooperation.",
-          "style": "chat",
-          "x": 10, "y": 28,
-          "w": 62,
-          "enter": "fade",
-          "delay": 0.6,
-          "speed": 20
-        }
-      ],
-      "next": "scene-02"
+      "id": "feedback-explain",
+      "type": "info",
+      "bg": "images/Hospital Room Setting.png",
+      "overlay": 0.72,
+      "heading": "Technically true, emotionally costly.",
+      "text": "Explaining the staffing problem shifts focus from his experience to your constraints. To an already frustrated patient, this reads as making excuses. He doesn't need to understand your challenges right now — he needs to feel heard. Lead with acknowledgment, then explain if needed.",
+      "ctaLabel": "Next scenario",
+      "next": "scene-02",
+      "cardEnter": "fade"
     },
 
     {
-      "id": "path-direct-01",
-      "bg": "images/bg-nurses-station.jpg",
-      "overlay": 0.5,
+      "id": "path-promise",
+      "bg": "images/Hospital Room Setting.png",
+      "overlay": 0.55,
       "elements": [
         {
           "id": "your-line",
           "type": "text",
-          "content": "\"I understand you're exhausted, but this briefing is a regulatory requirement. We all need to complete it before shift change.\"",
+          "content": "\"I'll find out exactly what happened and make sure it doesn't happen again. Let me pull up your chart right now.\"",
           "style": "speech",
-          "x": 7, "y": 16,
-          "w": 54,
+          "x": 7, "y": 14,
+          "w": 58,
           "enter": "slide-left",
           "delay": 0.2
         },
         {
-          "id": "narrator-01",
+          "id": "narrator",
           "type": "text",
-          "content": "Rivera's jaw tightens. Two other nurses look up from their charts.",
-          "style": "caption",
-          "x": 7, "y": 55,
-          "w": 48,
-          "enter": "fade",
-          "delay": 0.9
-        }
-      ],
-      "next": "path-direct-feedback"
-    },
-
-    {
-      "id": "path-direct-feedback",
-      "bg": "images/bg-nurses-station.jpg",
-      "overlay": 0.65,
-      "elements": [
-        {
-          "id": "feedback-label",
-          "type": "text",
-          "content": "ANALYSIS",
-          "style": "label",
-          "x": 50, "y": 18,
-          "center": true,
-          "enter": "fade",
-          "delay": 0.2
-        },
-        {
-          "id": "feedback-text",
-          "type": "typewriter",
-          "content": "Technically correct, strategically costly. Leading with policy in an emotionally charged moment signals that compliance matters more than Rivera does. She likely already knows the briefing is mandatory — citing the requirement as your opening move lands as a reprimand, not a request. The gap between being right and being effective is exactly where trust is lost.",
-          "style": "chat",
-          "x": 10, "y": 28,
-          "w": 62,
-          "enter": "fade",
-          "delay": 0.6,
-          "speed": 20
-        }
-      ],
-      "next": "scene-02"
-    },
-
-    {
-      "id": "path-avoid-01",
-      "bg": "images/bg-nurses-station.jpg",
-      "overlay": 0.5,
-      "elements": [
-        {
-          "id": "your-line",
-          "type": "text",
-          "content": "\"You know what — just go. I'll figure out the briefing.\"",
+          "content": "\"You said that last time.\" He looks away.",
           "style": "speech",
-          "x": 7, "y": 16,
-          "w": 48,
-          "enter": "slide-left",
-          "delay": 0.2
-        },
-        {
-          "id": "narrator-01",
-          "type": "text",
-          "content": "The unit director makes a note on her clipboard.",
-          "style": "caption",
-          "x": 7, "y": 52,
-          "w": 48,
+          "x": 7, "y": 56,
+          "w": 44,
           "enter": "fade",
-          "delay": 1.0
+          "delay": 1.2
         }
       ],
-      "next": "path-avoid-feedback"
+      "next": "feedback-promise"
     },
 
     {
-      "id": "path-avoid-feedback",
-      "bg": "images/bg-nurses-station.jpg",
-      "overlay": 0.65,
-      "elements": [
-        {
-          "id": "feedback-label",
-          "type": "text",
-          "content": "ANALYSIS",
-          "style": "label",
-          "x": 50, "y": 18,
-          "center": true,
-          "enter": "fade",
-          "delay": 0.2
-        },
-        {
-          "id": "feedback-text",
-          "type": "typewriter",
-          "content": "This avoids the moment but creates downstream problems. Bypassing the mandatory briefing exposes the unit to liability and signals to the rest of the team that protocols are negotiable under pressure. Compassion is essential — but so is structure. The strongest leaders find ways to honor both simultaneously, rather than trading one for the other.",
-          "style": "chat",
-          "x": 10, "y": 28,
-          "w": 62,
-          "enter": "fade",
-          "delay": 0.6,
-          "speed": 20
-        }
-      ],
-      "next": "scene-02"
+      "id": "feedback-promise",
+      "type": "info",
+      "bg": "images/Hospital Room Setting.png",
+      "overlay": 0.72,
+      "heading": "Action-forward, but rushed.",
+      "text": "Jumping straight to fixing the problem can feel dismissive — as if you're moving past his feelings to get to the task. Especially for a patient who has already waited, a promise without acknowledgment lands hollow. Validate first, then act.",
+      "ctaLabel": "Next scenario",
+      "next": "scene-02",
+      "cardEnter": "fade"
     },
 
     {
       "id": "scene-02",
-      "bg": "images/bg-patient-room.jpg",
+      "bg": "images/Outside Hospital Room Setting.png",
       "bgEffect": "ken-burns",
       "overlay": 0.52,
       "elements": [
         {
           "id": "time-stamp",
           "type": "text",
-          "content": "8:15 AM — Patient Rounds",
+          "content": "More scenarios coming soon",
           "style": "label",
           "x": 7, "y": 11,
           "enter": "slide-left",
           "delay": 0.2
         },
         {
-          "id": "coming-soon",
+          "id": "end-text",
           "type": "text",
-          "content": "More scenarios are on the way. Content coming soon.",
+          "content": "You've completed Scenario 1. Additional content is in development.",
           "style": "body",
-          "x": 7, "y": 60,
-          "w": 48,
+          "x": 7, "y": 56,
+          "w": 52,
           "enter": "slide-up",
           "delay": 0.7
         }

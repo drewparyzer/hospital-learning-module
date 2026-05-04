@@ -1,133 +1,550 @@
 'use strict';
 
+const STAGE_W = 1280;
+const STAGE_H = 720;
+
 class LearningEngine {
   constructor() {
     this.module     = null;
     this.slideMap   = {};
     this.current    = null;
     this.history    = [];
-    this.visited    = 0;
+    this.score      = 50;   // 0 = angry end, 100 = happy end
     this.layoutMode = location.search.includes('layout');
-
-    this.stage    = document.getElementById('stage');
-    this.bg       = document.getElementById('slide-bg');
-    this.content  = document.getElementById('slide-content');
-    this.btnNext  = document.getElementById('btn-next');
-    this.btnBack  = document.getElementById('btn-back');
-    this.progress = document.getElementById('progress-fill');
+    this.prevSlide  = null; // used for same-bg detection
   }
 
-  // ——— Initialization ———
+  // ─── Init ──────────────────────────────────────────────────────────────────
 
-  async load(url) {
-    let data;
+  async init() {
     try {
-      const r = await fetch(url);
+      const r = await fetch('module.json');
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      data = await r.json();
+      this.module = await r.json();
     } catch (e) {
-      return this.error(`Cannot load ${url}<br>${e.message}`);
+      document.body.innerHTML = `<div class="load-error">Cannot load module.json — open via a local server, not file://<code>${e.message}</code></div>`;
+      return;
     }
 
-    this.module = data;
-    for (const s of data.slides) this.slideMap[s.id] = s;
+    for (const s of this.module.slides) this.slideMap[s.id] = s;
+    document.title = this.module.title || document.title;
 
-    document.title = data.title || document.title;
+    this.scaleStage();
+    window.addEventListener('resize', () => this.scaleStage());
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') document.getElementById('hotspot-popup')?.classList.add('hidden');
+      if (this.layoutMode) return;
+      if (e.key === 'ArrowRight' || e.key === ' ') {
+        e.preventDefault();
+        document.querySelector('.btn-primary.btn-continue:not([disabled])')?.click();
+      }
+    });
+
+    const popup = document.getElementById('hotspot-popup');
+    if (popup) {
+      popup.addEventListener('click', e => e.stopPropagation());
+      document.getElementById('hotspot-popup-close')?.addEventListener('click', () => popup.classList.add('hidden'));
+    }
 
     if (this.layoutMode) {
       document.body.classList.add('layout-mode');
-      document.getElementById('layout-panel').style.display = 'block';
+      window._layout = new LayoutEditor(this);
+      window._layout.init();
     }
 
-    this.btnBack.addEventListener('click', () => this.back());
-    this.setupKeyboard();
-    this.goTo(data.startSlide);
+    this.goTo(this.module.startSlide || this.module.slides[0].id);
   }
 
-  setupKeyboard() {
-    document.addEventListener('keydown', e => {
-      if (e.key === 'ArrowRight' || e.key === ' ') {
-        e.preventDefault();
-        if (!this.btnNext.classList.contains('hidden')) this.btnNext.click();
-      } else if (e.key === 'ArrowLeft') {
-        this.back();
-      }
-    });
+  // ─── Stage scaling ─────────────────────────────────────────────────────────
+
+  scaleStage() {
+    const hudEl   = document.getElementById('hud');
+    const hudH    = (hudEl && !hudEl.classList.contains('hidden')) ? hudEl.offsetHeight : 0;
+    const panelW  = this.layoutMode ? 280 : 0;
+    const availW  = window.innerWidth  - panelW;
+    const availH  = window.innerHeight - hudH;
+    const scale   = Math.min(availW / STAGE_W, availH / STAGE_H);
+
+    const stage   = document.getElementById('stage');
+    const wrap    = document.getElementById('stage-wrap');
+    const scaledW = Math.round(STAGE_W * scale);
+    const scaledH = Math.round(STAGE_H * scale);
+
+    stage.style.transform       = `scale(${scale})`;
+    stage.style.transformOrigin = 'top left';
+    wrap.style.paddingLeft      = Math.max(0, Math.round((availW - scaledW) / 2)) + 'px';
+    wrap.style.paddingTop       = hudH + 'px';
+    wrap.style.height           = (hudH + scaledH) + 'px';
   }
 
-  // ——— Navigation ———
+  // ─── Navigation ────────────────────────────────────────────────────────────
 
-  goTo(id) {
+  goTo(id, opts = {}) {
     const slide = this.slideMap[id];
-    if (!slide) return this.error(`Slide not found: "${id}"`);
-    if (this.current) this.history.push(this.current);
-    this.current = id;
-    this.visited++;
-    this.show(slide);
-  }
+    if (!slide) { console.error(`Slide "${id}" not found`); return; }
 
-  back() {
-    if (!this.history.length) return;
-    this.current = this.history.pop();
-    this.visited = Math.max(1, this.visited - 1);
-    this.show(this.slideMap[this.current]);
-  }
+    if (!opts.skipHistory && this.current) this.history.push(this.current.id);
+    this.current = slide;
 
-  // ——— Slide Rendering ———
+    const render = () => {
+      this.renderSlide(slide);
+    };
 
-  show(slide) {
-    this.updateProgress();
-
-    gsap.to(this.content, {
-      opacity: 0, duration: 0.22,
-      onComplete: () => {
-        this.content.innerHTML = '';
-        this.drawBg(slide);
-        this.drawElements(slide);
-        this.drawNav(slide);
-        gsap.fromTo(this.content, { opacity: 0 }, { opacity: 1, duration: 0.28 });
-      }
-    });
-  }
-
-  // ——— Background ———
-
-  drawBg(slide) {
-    gsap.killTweensOf(this.bg);
-
-    this.bg.style.backgroundImage = slide.bg ? `url("${slide.bg}")` : 'none';
-    if (slide.bgColor) this.bg.style.backgroundColor = slide.bgColor;
-
-    const overlay = document.getElementById('slide-overlay');
-    overlay.style.opacity = slide.overlay ?? 1;
-
-    gsap.set(this.bg, { scale: 1.05, x: 0, y: 0 });
-
-    if (slide.bgEffect === 'ken-burns') {
-      gsap.to(this.bg, {
-        scale: 1.13, x: '-2%', y: '-1%',
-        duration: 15, ease: 'none'
-      });
+    const color = opts.fadeColor || slide.fadeColor;
+    if (color) {
+      this.fadeToColor(color, render);
     } else {
-      gsap.to(this.bg, { scale: 1, duration: 1.2, ease: 'power2.out' });
+      render();
     }
   }
 
-  // ——— Elements ———
+  // ─── Transitions ───────────────────────────────────────────────────────────
 
-  drawElements(slide) {
-    if (!slide.elements?.length) return;
+  fadeToColor(color, callback) {
+    const ov = document.getElementById('transition-overlay');
+    ov.style.background = color;
+    gsap.timeline()
+      .to(ov, { opacity: 1, duration: 0.35, ease: 'power2.inOut' })
+      .call(callback)
+      .to(ov, { opacity: 0, duration: 0.45, ease: 'power2.inOut', delay: 0.08 });
+  }
 
-    if (this.layoutMode) {
-      const lbl = document.getElementById('slide-id-label');
-      if (lbl) lbl.textContent = slide.id;
+  // ─── HUD / Score ───────────────────────────────────────────────────────────
+
+  showHUD() {
+    document.getElementById('hud').classList.remove('hidden');
+    this.scaleStage();
+    this.animateMeter(false);
+
+    const cfg = this.module.meter || {};
+    const hi  = document.getElementById('face-happy');
+    const ai  = document.getElementById('face-angry');
+    if (cfg.happyFace) hi.src = cfg.happyFace;
+    if (cfg.angryFace) ai.src = cfg.angryFace;
+  }
+
+  hideHUD() {
+    document.getElementById('hud').classList.add('hidden');
+    this.scaleStage();
+  }
+
+  updateScore(delta) {
+    this.score = Math.max(0, Math.min(100, this.score + delta));
+    this.animateMeter(true);
+  }
+
+  animateMeter(animate) {
+    const thumb = document.getElementById('meter-thumb');
+    const track = document.getElementById('meter-track');
+    if (!thumb || !track) return;
+    // score 100 = happy = left end (0%),  score 0 = angry = right end (100%)
+    const pct     = (100 - this.score) / 100;
+    const maxLeft = track.offsetWidth - thumb.offsetWidth;
+    const left    = Math.round(pct * maxLeft);
+    if (animate) {
+      gsap.to(thumb, { left, duration: 0.7, ease: 'back.out(1.4)' });
+    } else {
+      thumb.style.left = left + 'px';
+    }
+  }
+
+  // ─── Render dispatcher ─────────────────────────────────────────────────────
+
+  renderSlide(slide) {
+    const meterTypes = ['dialogue', 'choice'];
+    if (meterTypes.includes(slide.type) || slide.showMeter) {
+      this.showHUD();
+    } else {
+      this.hideHUD();
     }
 
-    for (const def of slide.elements) {
+    const bg    = document.getElementById('bg-layer');
+    const ov    = document.getElementById('slide-overlay');
+    const layer = document.getElementById('slide-layer');
+    const sameBg = this.prevSlide?.bg && this.prevSlide.bg === slide.bg;
+
+    if (!sameBg) {
+      // Full background swap
+      bg.style.backgroundImage = slide.bg ? `url("${slide.bg}")` : 'none';
+      bg.style.backgroundColor = slide.bgColor || '';
+      ov.style.opacity = slide.overlay ?? 0;
+      gsap.killTweensOf(bg);
+      gsap.set(bg, { scale: 1, x: 0, y: 0 });
+      if (slide.bgEffect === 'ken-burns') {
+        gsap.to(bg, { scale: 1.1, x: '-2%', duration: 14, ease: 'none' });
+      }
+      layer.innerHTML = '';
+      this.renderContent(slide, layer);
+      if (this.layoutMode && window._layout) window._layout.onSlideRendered(slide);
+    } else if (slide.keepLayer) {
+      // Additive transition: keep persistent elements (character, static overlays),
+      // surgically swap only what's new (bubble, card, overlays)
+      const newOv = slide.overlay ?? 0;
+      const curOv = parseFloat(ov.style.opacity) || 0;
+      if (Math.abs(newOv - curOv) > 0.01) {
+        gsap.to(ov, { opacity: newOv, duration: 0.65, ease: 'power2.inOut' });
+      }
+      // Remove elements that will be re-rendered; leave character if it shouldn't move
+      if (slide.characterEnter !== 'none') {
+        layer.querySelector('[data-editable="char"]')?.remove();
+      }
+      layer.querySelector('[data-editable="bubble"]')?.remove();
+      layer.querySelector('[data-editable="card"]')?.remove();
+      layer.querySelectorAll('.overlay-el').forEach(el => el.remove());
+      this.renderContent(slide, layer);
+      if (this.layoutMode && window._layout) window._layout.onSlideRendered(slide);
+    } else {
+      // Same background — cross-fade content only, animate overlay if it changed
+      const newOv = slide.overlay ?? 0;
+      const curOv = parseFloat(ov.style.opacity) || 0;
+      if (Math.abs(newOv - curOv) > 0.01) {
+        gsap.to(ov, { opacity: newOv, duration: 0.65, ease: 'power2.inOut', delay: 0.3 });
+      }
+      gsap.to(layer, {
+        opacity: 0, duration: 0.26,
+        onComplete: () => {
+          layer.innerHTML = '';
+          layer.style.opacity = '';
+          this.renderContent(slide, layer);
+          if (this.layoutMode && window._layout) window._layout.onSlideRendered(slide);
+          gsap.from(layer, { opacity: 0, duration: 0.32 });
+        }
+      });
+    }
+
+    this.prevSlide = slide;
+    this.updateIndicator(slide);
+  }
+
+  updateIndicator(slide) {
+    const el = document.getElementById('slide-indicator');
+    if (!el) return;
+    const idx   = this.module.slides.findIndex(s => s.id === slide.id) + 1;
+    const total = this.module.slides.length;
+    el.textContent = `${idx} / ${total}  —  ${slide.id}`;
+  }
+
+  renderContent(slide, layer) {
+    this.renderHotspots(slide, layer);
+    switch (slide.type) {
+      case 'title':    this.renderTitle(slide, layer);    break;
+      case 'dialogue': this.renderDialogue(slide, layer); break;
+      case 'choice':   this.renderChoice(slide, layer);   break;
+      case 'info':     this.renderInfo(slide, layer);     break;
+      default:         this.renderElements(slide, layer); break;
+    }
+    this.renderOverlays(slide, layer);
+  }
+
+  renderHotspots(slide, layer) {
+    if (!slide.hotspots?.length) return;
+    for (const hs of slide.hotspots) {
+      const el = document.createElement('div');
+      el.className = 'hotspot-el';
+      el.dataset.hotspotId = hs.id;
+      el.dataset.slide     = slide.id;
+      el.style.left   = hs.x || '10%';
+      el.style.top    = hs.y || '10%';
+      el.style.width  = hs.w || '20%';
+      el.style.height = hs.h || '15%';
+
+      if (hs.tooltip) {
+        const tip = document.createElement('div');
+        tip.className = 'hotspot-tooltip';
+        tip.textContent = hs.tooltip;
+        el.appendChild(tip);
+      }
+
+      const lbl = document.createElement('div');
+      lbl.className = 'hotspot-label';
+      lbl.textContent = hs.label || hs.id;
+      el.appendChild(lbl);
+
+      if (!this.layoutMode && hs.popup) {
+        el.addEventListener('click', e => {
+          e.stopPropagation();
+          this.showHotspotPopup(hs);
+        });
+      }
+
+      layer.appendChild(el);
+    }
+  }
+
+  showHotspotPopup(hs) {
+    const popup = document.getElementById('hotspot-popup');
+    if (!popup) return;
+    const heading = document.getElementById('hotspot-popup-heading');
+    const body    = document.getElementById('hotspot-popup-body');
+    if (heading) heading.textContent = hs.popup?.heading || '';
+    if (body)    body.textContent    = hs.popup?.body    || '';
+    popup.classList.remove('hidden');
+  }
+
+  renderOverlays(slide, layer) {
+    if (!slide.overlays?.length) return;
+    for (const ov of slide.overlays) {
+      const el = document.createElement('div');
+      el.className = 'overlay-el';
+      el.dataset.overlayId = ov.id;
+      el.dataset.slide = slide.id;
+      el.style.left  = ov.x  || '10%';
+      el.style.top   = ov.y  || '10%';
+      if (ov.w) el.style.width = ov.w;
+
+      // Box styling
+      if (ov.bgColor != null) {
+        el.style.background = ov.bgColor === 'none' ? 'transparent' : ov.bgColor;
+        if (ov.bgColor !== 'none') el.style.setProperty('--ov-bg', ov.bgColor);
+      }
+      if (ov.borderColor && ov.borderColor !== 'none') {
+        el.style.border = `${ov.borderWidth || 2}px solid ${ov.borderColor}`;
+      }
+      if (ov.borderRadius != null) el.style.borderRadius = ov.borderRadius + 'px';
+      if (ov.pointer && ov.pointer !== 'none') el.classList.add(`overlay-pointer-${ov.pointer}`);
+
+      if (ov.type === 'text') {
+        if (ov.blocks?.length) {
+          el.classList.add('overlay-multiblock');
+          for (const block of ov.blocks) {
+            const blockEl = document.createElement('div');
+            blockEl.className = `overlay-block text-style-${block.style || 'body'}`;
+            blockEl.dataset.overlayId = ov.id;
+            blockEl.dataset.blockId   = block.id;
+            blockEl.dataset.slide     = slide.id;
+            blockEl.textContent = block.text || '';
+            this.applyTextStyles(blockEl, slide, `_ov_${ov.id}|${block.id}`);
+            el.appendChild(blockEl);
+          }
+        } else {
+          el.classList.add(`text-style-${ov.style || 'body'}`);
+          el.textContent = ov.text || 'Text';
+          this.applyTextStyles(el, slide, '_ov_' + ov.id);
+        }
+      } else if (ov.type === 'image') {
+        const img = document.createElement('img');
+        img.src = ov.src || '';
+        img.style.width = '100%';
+        img.style.height = 'auto';
+        img.style.display = 'block';
+        el.appendChild(img);
+      }
+      layer.appendChild(el);
+      this.animateEnter(el, ov.enter || 'fade', ov.delay || 0);
+    }
+  }
+
+  // ─── Typed slide renderers ─────────────────────────────────────────────────
+
+  renderTitle(slide, layer) {
+    const card = this.el('div', 'title-card', { 'data-editable': 'card', 'data-slide': slide.id });
+
+    if (slide._cardPos) this.applyPos(card, slide._cardPos, true);
+
+    if (slide.card?.title) {
+      const h1 = this.el('h1', '', { 'data-editable-text': 'card.title', 'data-slide': slide.id });
+      h1.textContent = slide.card.title;
+      this.applyTextStyles(h1, slide, 'card.title');
+      card.appendChild(h1);
+    }
+    if (slide.card?.subtitle) {
+      const p = this.el('p', 'title-subtitle', { 'data-editable-text': 'card.subtitle', 'data-slide': slide.id });
+      p.textContent = slide.card.subtitle;
+      this.applyTextStyles(p, slide, 'card.subtitle');
+      card.appendChild(p);
+    }
+    if (slide.next || slide.card?.cta) {
+      const btn = this.el('button', 'btn-primary btn-continue', {
+        'data-editable-btn': 'cta', 'data-editable-text': 'card.cta', 'data-slide': slide.id,
+      });
+      btn.textContent = slide.card?.cta || 'Continue';
+      btn.addEventListener('click', () => {
+        if (this.layoutMode) return;
+        this.goTo(slide.next, { fadeColor: slide.fadeColor });
+      });
+      this.applyBtnMod(btn, slide, 'cta');
+      card.appendChild(btn);
+    }
+
+    layer.appendChild(card);
+    this.animateEnter(card, slide.cardEnter || 'zoom-in', slide.cardDelay);
+  }
+
+  renderDialogue(slide, layer) {
+    this.appendCharacter(slide, layer);
+
+    const pointer = slide.bubblePointer || 'right';
+    const bubble  = this.el('div', `speech-bubble pointer-${pointer}`, {
+      'data-editable': 'bubble',
+      'data-slide':    slide.id,
+    });
+
+    const pos = slide._bubblePos || {};
+    bubble.style.left = pos.x || '3%';
+    bubble.style.top  = pos.y || '18%';
+
+    const p = this.el('p', 'bubble-text', { 'data-editable-text': 'text', 'data-slide': slide.id });
+    p.textContent = slide.text || '';
+    this.applyTextStyles(p, slide, 'text');
+    bubble.appendChild(p);
+
+    if (slide.next) {
+      const btn = this.el('button', 'btn-primary btn-continue', {
+        'data-editable-btn': 'cta', 'data-editable-text': 'ctaLabel', 'data-slide': slide.id,
+      });
+      btn.textContent = slide.ctaLabel || 'Continue';
+      btn.addEventListener('click', () => {
+        if (this.layoutMode) return;
+        this.goTo(slide.next, { fadeColor: slide.fadeColor });
+      });
+      this.applyBtnMod(btn, slide, 'cta');
+      bubble.appendChild(btn);
+    }
+
+    layer.appendChild(bubble);
+    this.animateEnter(bubble, slide.bubbleEnter || 'slide-up', slide.bubbleDelay);
+  }
+
+  renderChoice(slide, layer) {
+    this.appendCharacter(slide, layer);
+
+    const card = this.el('div', 'choice-card', { 'data-editable': 'card', 'data-slide': slide.id });
+    const pos  = slide._cardPos || {};
+    card.style.left = pos.x || '3%';
+    card.style.top  = pos.y || '12%';
+
+    const avatar = this.module.protagonist?.avatar;
+    if (avatar) {
+      const img = this.el('img', 'protagonist-avatar');
+      img.src = avatar;
+      card.appendChild(img);
+    }
+
+    const q = this.el('p', 'choice-question', { 'data-editable-text': 'question', 'data-slide': slide.id });
+    q.textContent = slide.question || '';
+    this.applyTextStyles(q, slide, 'question');
+    card.appendChild(q);
+
+    const list = this.el('div', 'choices-list');
+    (slide.choices || []).forEach((c, i) => {
+      const bKey = `choice-${i}`;
+      const btn = this.el('button', 'choice-btn', {
+        'data-editable-text': `choices.${i}.label`,
+        'data-editable-btn':  bKey,
+        'data-slide':         slide.id,
+      });
+      btn.textContent = c.label;
+      this.applyTextStyles(btn, slide, `choices.${i}.label`);
+      btn.addEventListener('click', () => {
+        if (this.layoutMode) return;
+        if (c.score != null) this.updateScore(c.score);
+        if (c.goto) this.goTo(c.goto, { fadeColor: c.fadeColor });
+      });
+      this.applyBtnMod(btn, slide, bKey);
+      list.appendChild(btn);
+    });
+    card.appendChild(list);
+
+    layer.appendChild(card);
+    this.animateEnter(card, slide.cardEnter || 'slide-up', slide.cardDelay);
+  }
+
+  renderInfo(slide, layer) {
+    const card = this.el('div', 'info-card', { 'data-editable': 'card', 'data-slide': slide.id });
+    if (slide._cardPos) this.applyPos(card, slide._cardPos, true);
+
+    if (slide.heading) {
+      const h2 = this.el('h2', '', { 'data-editable-text': 'heading', 'data-slide': slide.id });
+      h2.textContent = slide.heading;
+      this.applyTextStyles(h2, slide, 'heading');
+      card.appendChild(h2);
+    }
+    if (slide.text) {
+      const p = this.el('p', '', { 'data-editable-text': 'text', 'data-slide': slide.id });
+      p.textContent = slide.text;
+      this.applyTextStyles(p, slide, 'text');
+      card.appendChild(p);
+    }
+    if (slide.next) {
+      const btn = this.el('button', 'btn-primary btn-continue', {
+        'data-editable-btn': 'cta', 'data-editable-text': 'ctaLabel', 'data-slide': slide.id,
+      });
+      btn.textContent = slide.ctaLabel || 'Continue';
+      btn.addEventListener('click', () => {
+        if (this.layoutMode) return;
+        this.goTo(slide.next, { fadeColor: slide.fadeColor });
+      });
+      this.applyBtnMod(btn, slide, 'cta');
+      card.appendChild(btn);
+    }
+
+    layer.appendChild(card);
+    this.animateEnter(card, slide.cardEnter || 'fade', slide.cardDelay);
+  }
+
+  appendCharacter(slide, layer) {
+    if (!slide.character) return;
+    // keepLayer + characterEnter:none means the character is already rendered from the previous slide
+    if (slide.keepLayer && slide.characterEnter === 'none') return;
+    const src = this.resolveCharacter(slide.character, slide.emotion);
+    if (!src) return;
+
+    const wrap = this.el('div', 'character-wrap', { 'data-editable': 'char', 'data-slide': slide.id });
+    const pos  = slide._charPos || {};
+    wrap.style.left   = pos.x      || '58%';
+    wrap.style.bottom = pos.bottom || '0';
+    if (pos.width) wrap.style.width = pos.width;
+
+    const img = this.el('img', 'character-img');
+    img.src = src;
+    wrap.appendChild(img);
+    layer.appendChild(wrap);
+    this.animateEnter(wrap, slide.characterEnter || 'slide-right', slide.charDelay);
+  }
+
+  resolveCharacter(name, emotion) {
+    const c = (this.module.characters || {})[name];
+    if (!c) return null;
+    return c.emotions?.[emotion || 'neutral'] || c.emotions?.neutral || c.default || null;
+  }
+
+  // ─── Legacy / custom slides (elements array) ───────────────────────────────
+
+  renderElements(slide, layer) {
+    for (const def of slide.elements || []) {
       const el = this.makeEl(def);
-      this.content.appendChild(el);
+      layer.appendChild(el);
       this.animateEl(el, def);
-      if (this.layoutMode) this.makeDraggable(el, def);
+      if (this.layoutMode && window._layout) window._layout.makeLegacyDraggable(el, def, slide.id);
+    }
+
+    if (slide.choices?.length) {
+      const wrap = this.el('div', 'legacy-choices');
+      for (const c of slide.choices) {
+        const btn = this.el('button', 'choice-btn');
+        btn.textContent = c.label;
+        btn.addEventListener('click', () => {
+          if (c.score != null) this.updateScore(c.score);
+          this.goTo(c.goto);
+        });
+        wrap.appendChild(btn);
+      }
+      layer.appendChild(wrap);
+      gsap.set(wrap, { xPercent: -50, opacity: 0, y: 20 });
+      gsap.to(wrap, { opacity: 1, y: 0, duration: 0.5, delay: slide.choiceDelay ?? 1.4, ease: 'power2.out' });
+    }
+
+    if (slide.next) {
+      const btn = this.el('button', 'btn-primary btn-continue legacy-continue');
+      btn.textContent = slide.nextLabel || 'Continue';
+      btn.addEventListener('click', () => {
+        if (this.layoutMode) return;
+        this.goTo(slide.next, { fadeColor: slide.fadeColor });
+      });
+      layer.appendChild(btn);
+      gsap.set(btn, { xPercent: -50, opacity: 0 });
+      gsap.to(btn, { opacity: 1, duration: 0.5, delay: 0.8, ease: 'power2.out' });
     }
   }
 
@@ -146,38 +563,41 @@ class LearningEngine {
         el.classList.add(`text-style-${def.style || 'body'}`);
         el.innerHTML = def.content || '';
         break;
-
       case 'typewriter':
         el.classList.add(`text-style-${def.style || 'chat'}`);
         el.innerHTML = `<span class="tw-text"></span><span class="cursor">|</span>`;
         break;
-
       case 'image': {
         const img = document.createElement('img');
-        img.src = def.src || def.content || '';
+        img.src = def.src || '';
         img.alt = def.alt || '';
         el.appendChild(img);
         break;
       }
+      case 'button': {
+        const btn = document.createElement('button');
+        btn.className = def.style === 'choice' ? 'choice-btn' : 'btn-primary';
+        btn.textContent = def.label || '';
+        btn.addEventListener('click', () => { if (def.goto) this.goTo(def.goto); });
+        el.appendChild(btn);
+        break;
+      }
     }
-
     return el;
   }
 
   animateEl(el, def) {
     const enter = def.enter ?? 'fade';
-    const delay = def.delay ?? 0;
+    const delay = def.delay  ?? 0;
     const dur   = def.duration ?? 0.65;
     const cx    = def.center ?? false;
 
-    // Instant appearance — no tween
     if (enter === 'none') {
       gsap.set(el, { opacity: 1, ...(cx ? { xPercent: -50 } : {}) });
       if (def.type === 'typewriter') this.typewrite(el, def);
       return;
     }
 
-    // Initial hidden state
     const init = { opacity: 0, ...(cx ? { xPercent: -50 } : {}) };
     if (enter === 'slide-left')  init.x     = -80;
     if (enter === 'slide-right') init.x     =  80;
@@ -187,17 +607,12 @@ class LearningEngine {
     if (enter === 'zoom-out')    init.scale =  1.18;
     gsap.set(el, init);
 
-    // Final state
     const to = {
       opacity: 1, x: 0, y: 0, scale: 1,
       ...(cx ? { xPercent: -50 } : {}),
-      duration: dur, delay, ease: 'power2.out'
+      duration: dur, delay, ease: 'power2.out',
     };
-
-    if (def.type === 'typewriter') {
-      to.onComplete = () => this.typewrite(el, def);
-    }
-
+    if (def.type === 'typewriter') to.onComplete = () => this.typewrite(el, def);
     gsap.to(el, to);
   }
 
@@ -205,8 +620,6 @@ class LearningEngine {
     const span   = el.querySelector('.tw-text');
     const cursor = el.querySelector('.cursor');
     const text   = def.content || '';
-    const speed  = def.speed ?? 25; // ms per character
-
     let i = 0;
     const tick = setInterval(() => {
       if (i < text.length) {
@@ -215,124 +628,55 @@ class LearningEngine {
         clearInterval(tick);
         setTimeout(() => cursor && gsap.to(cursor, { opacity: 0, duration: 0.3 }), 1100);
       }
-    }, speed);
+    }, def.speed ?? 25);
   }
 
-  // ——— Navigation / Choices ———
+  // ─── Animations ────────────────────────────────────────────────────────────
 
-  drawNav(slide) {
-    this.btnBack.classList.toggle('hidden', this.history.length === 0);
-    this.btnNext.classList.add('hidden');
-    this.btnNext.onclick = null;
-
-    if (slide.choices?.length) {
-      this.drawChoices(slide);
-    } else if (slide.next) {
-      this.btnNext.classList.remove('hidden');
-      this.btnNext.textContent = slide.nextLabel ?? 'Continue →';
-      this.btnNext.onclick = () => this.goTo(slide.next);
+  animateEnter(el, type, delay = 0) {
+    const dur = 0.48, ease = 'power2.out';
+    const d   = delay || 0;
+    switch (type) {
+      case 'none':        break; // instant — element already visible
+      case 'fade':        gsap.from(el, { opacity: 0, duration: dur, delay: d, ease }); break;
+      case 'slide-up':    gsap.from(el, { y: 52,  opacity: 0, duration: dur, delay: d, ease }); break;
+      case 'slide-down':  gsap.from(el, { y: -52, opacity: 0, duration: dur, delay: d, ease }); break;
+      case 'slide-left':  gsap.from(el, { x: -72, opacity: 0, duration: dur, delay: d, ease }); break;
+      case 'slide-right': gsap.from(el, { x: 72,  opacity: 0, duration: dur, delay: d, ease }); break;
+      case 'zoom-in':     gsap.from(el, { scale: 0.86, opacity: 0, duration: dur, delay: d, ease: 'back.out(1.4)' }); break;
+      case 'zoom-out':    gsap.from(el, { scale: 1.14, opacity: 0, duration: dur, delay: d, ease }); break;
     }
   }
 
-  drawChoices(slide) {
-    const wrap = document.createElement('div');
-    wrap.id = 'choices';
+  // ─── Helpers ───────────────────────────────────────────────────────────────
 
-    for (const c of slide.choices) {
-      const btn = document.createElement('button');
-      btn.className = 'choice-btn';
-      btn.textContent = c.label;
-      btn.onclick = () => this.goTo(c.goto);
-      wrap.appendChild(btn);
-    }
-
-    this.content.appendChild(wrap);
-
-    // Center horizontally via GSAP xPercent (avoids CSS transform conflict)
-    gsap.set(wrap, { xPercent: -50, opacity: 0, y: 20 });
-    gsap.to(wrap, {
-      opacity: 1, y: 0, duration: 0.5,
-      delay: slide.choiceDelay ?? 1.4,
-      ease: 'power2.out'
-    });
+  el(tag, cls, attrs = {}) {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    return el;
   }
 
-  // ——— Progress ———
-
-  updateProgress() {
-    const total = this.module.slides.length;
-    const pct   = Math.min((this.visited / total) * 100, 100);
-    gsap.to(this.progress, { width: `${pct}%`, duration: 0.65, ease: 'power2.out' });
+  applyPos(el, pos, centered) {
+    if (!pos) return;
+    if (pos.x) el.style.left = pos.x;
+    if (pos.y) { el.style.top = pos.y; el.style.bottom = ''; }
+    if (pos.width) el.style.width = pos.width;
+    // Only remove centering transform when a position was explicitly saved
+    if (centered && (pos.x || pos.y)) el.style.transform = 'none';
   }
 
-  error(msg) {
-    this.content.innerHTML = `<div class="engine-error">${msg}</div>`;
+  applyBtnMod(el, slide, key) {
+    const m = slide._btns?.[key];
+    if (!m) return;
+    if (m.dx != null || m.dy != null) el.style.transform = `translate(${m.dx || 0}px, ${m.dy || 0}px)`;
+    if (m.width) el.style.width = m.width;
   }
 
-  // ——— Layout Mode ———
-
-  makeDraggable(el, def) {
-    el.addEventListener('mousedown', e => {
-      e.preventDefault();
-      e.stopPropagation();
-
-      // Freeze any in-progress animation and make visible
-      gsap.killTweensOf(el);
-      gsap.set(el, {
-        opacity: 1, x: 0, y: 0, scale: 1,
-        ...(def.center ? { xPercent: -50 } : {})
-      });
-
-      this.selectEl(el, def);
-
-      const rect   = this.stage.getBoundingClientRect();
-      const sx     = e.clientX;
-      const sy     = e.clientY;
-      const startL = parseFloat(el.style.left);
-      const startT = parseFloat(el.style.top);
-
-      const onMove = e => {
-        const nx = Math.max(0, Math.min(99, startL + ((e.clientX - sx) / rect.width)  * 100));
-        const ny = Math.max(0, Math.min(99, startT + ((e.clientY - sy) / rect.height) * 100));
-        el.style.left = `${nx.toFixed(1)}%`;
-        el.style.top  = `${ny.toFixed(1)}%`;
-        this.updatePanel(def, nx, ny);
-      };
-
-      const onUp = () => {
-        document.removeEventListener('mousemove', onMove);
-        document.removeEventListener('mouseup', onUp);
-      };
-
-      document.addEventListener('mousemove', onMove);
-      document.addEventListener('mouseup', onUp);
-    });
-  }
-
-  selectEl(el, def) {
-    if (this._sel) this._sel.classList.remove('selected');
-    this._sel = el;
-    el.classList.add('selected');
-    this.updatePanel(def, parseFloat(el.style.left), parseFloat(el.style.top));
-  }
-
-  updatePanel(def, x, y) {
-    const pre = document.getElementById('coord-json');
-    if (!pre) return;
-
-    const idLine = def.id ? `"id": "${def.id}",\n` : '';
-    pre.textContent = `${idLine}"x": ${x.toFixed(1)},\n"y": ${y.toFixed(1)}`;
-
-    const btn = document.getElementById('btn-copy-coords');
-    if (btn) btn.onclick = () => {
-      navigator.clipboard.writeText(pre.textContent);
-      btn.textContent = 'Copied!';
-      setTimeout(() => { btn.textContent = 'Copy JSON'; }, 1500);
-    };
+  applyTextStyles(el, slide, prop) {
+    const styles = slide._textStyles?.[prop];
+    if (styles) Object.assign(el.style, styles);
   }
 }
 
-window.addEventListener('DOMContentLoaded', () => {
-  const engine = new LearningEngine();
-  engine.load('module.json');
-});
+window.addEventListener('DOMContentLoaded', () => new LearningEngine().init());

@@ -5,36 +5,295 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>A Shift in Understanding</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Playfair+Display:ital,wght@0,700;1,700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&family=Playfair+Display:ital,wght@0,700;1,700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div id="stage">
-    <div id="slide-bg"></div>
-    <div id="slide-overlay"></div>
-    <div id="slide-content"></div>
 
-    <nav id="nav-bar">
-      <button id="btn-back" class="nav-btn hidden">← Back</button>
-      <div id="progress-track">
-        <div id="progress-fill"></div>
+  <!-- Relationship meter — only shown on dialogue/choice slides -->
+  <div id="hud" class="hidden">
+    <div class="meter-wrap">
+      <div class="meter-face" id="face-happy-wrap">
+        <img id="face-happy" src="" alt="">
+        <div class="face-fallback face-happy-fb"></div>
       </div>
-      <button id="btn-next" class="nav-btn">Continue →</button>
-    </nav>
+      <div class="meter-track" id="meter-track">
+        <div class="meter-thumb" id="meter-thumb"></div>
+      </div>
+      <div class="meter-face" id="face-angry-wrap">
+        <img id="face-angry" src="" alt="">
+        <div class="face-fallback face-angry-fb"></div>
+      </div>
+    </div>
   </div>
 
-  <!-- Layout Mode Panel — visible only when URL contains ?layout -->
-  <aside id="layout-panel">
-    <div id="layout-header">
-      <span>⊹ Layout Mode</span>
-      <span id="slide-id-label"></span>
+  <!-- Stage wrapper: handles centering + margin under HUD -->
+  <div id="stage-wrap">
+    <!-- Stage: always 1280×720, scaled via JS transform -->
+    <div id="stage">
+      <div id="bg-layer"></div>
+      <div id="slide-overlay"></div>
+      <div id="slide-layer"></div>
+      <div id="transition-overlay"></div>
+      <div id="slide-indicator"></div>
+      <!-- Hotspot popup — shown when a hotspot is clicked in play mode -->
+      <div id="hotspot-popup" class="hidden">
+        <div id="hotspot-popup-inner">
+          <button id="hotspot-popup-close" aria-label="Close">&#10005;</button>
+          <h3 id="hotspot-popup-heading"></h3>
+          <div id="hotspot-popup-body"></div>
+        </div>
+      </div>
     </div>
-    <p id="layout-hint">Click an element to select it, then drag to reposition.</p>
-    <pre id="coord-json"></pre>
-    <button id="btn-copy-coords">Copy JSON</button>
-  </aside>
+  </div>
+
+  <!-- Layout editor panel — shown only when URL includes ?layout -->
+  <div id="layout-panel" class="hidden">
+
+    <div class="lp-header">
+      <span>Layout Editor</span>
+      <input id="lp-slide-id" class="lp-slide-id-input" type="text" title="Slide ID — press Enter to rename">
+      <button id="lp-flow-btn" title="Open flow map">&#9654; Flow</button>
+    </div>
+
+    <!-- Slide navigation + duplicate + delete -->
+    <div class="lp-nav-4">
+      <button id="layout-prev" disabled>&#8592; Prev</button>
+      <button id="layout-next" disabled>Next &#8594;</button>
+      <button id="lp-duplicate" title="Duplicate current slide">&#10697; Dupe</button>
+      <button id="lp-delete-slide" class="lp-danger-sm" title="Delete current slide">&#128465;</button>
+    </div>
+
+    <!-- Slide-level options -->
+    <div id="lp-slide-opts">
+      <div class="lp-section-label">Slide behaviour</div>
+      <label class="lp-checkbox-row">
+        <input type="checkbox" id="lp-keep-layer">
+        Hold layer (static background &amp; character)
+      </label>
+      <div id="lp-char-enter-row" class="lp-tc-row hidden" style="margin-top:5px;gap:6px;align-items:center">
+        <span class="lp-tc-label" style="flex-shrink:0">Char enter</span>
+        <select id="lp-char-enter" class="lp-select">
+          <option value="none">Hold still</option>
+          <option value="slide-right">Slide right</option>
+          <option value="slide-left">Slide left</option>
+          <option value="fade">Fade</option>
+          <option value="zoom-in">Zoom in</option>
+        </select>
+      </div>
+      <div class="lp-tc-row" style="align-items:center;gap:6px;margin-top:6px">
+        <span class="lp-tc-label" style="flex-shrink:0">BG fade</span>
+        <input id="lp-overlay-slider" type="range" min="0" max="1" step="0.05" value="0" style="flex:1;cursor:pointer">
+        <span id="lp-overlay-val" style="min-width:26px;text-align:right;font-size:10px;color:#a0b0cc">0%</span>
+      </div>
+    </div>
+
+    <!-- Element options — shown when a draggable element is clicked -->
+    <div id="lp-element-opts" class="hidden">
+      <div class="lp-section-label">Element — <span id="eo-el-name"></span></div>
+      <div class="lp-wiring-row">
+        <span class="lp-tc-label">Appears</span>
+        <select id="eo-enter" class="lp-select">
+          <option value="none">Instantly</option>
+          <option value="fade">Fade in</option>
+          <option value="slide-up">Slide up</option>
+          <option value="slide-down">Slide down</option>
+          <option value="slide-left">Slide left</option>
+          <option value="slide-right">Slide right</option>
+          <option value="zoom-in">Zoom in</option>
+          <option value="zoom-out">Zoom out</option>
+        </select>
+      </div>
+      <div class="lp-wiring-row">
+        <span class="lp-tc-label">Delay</span>
+        <input id="eo-delay" class="lp-select" type="number" min="0" max="10" step="0.1" placeholder="0" style="width:54px;flex:none">
+        <span class="lp-tc-label">sec</span>
+      </div>
+      <button id="eo-reset-pos" class="tc-btn" style="width:100%;margin-top:4px">Reset position &amp; size</button>
+    </div>
+
+    <!-- Overlay box styling — shown when a text overlay is selected -->
+    <div id="lp-overlay-opts" class="hidden">
+      <div class="lp-section-label">Box — <span id="oo-el-name"></span></div>
+      <div class="lp-tc-row">
+        <span class="lp-tc-label">Style</span>
+        <select id="oo-pointer" class="lp-select">
+          <option value="none">General (no arrow)</option>
+          <option value="left">Bubble &#8592; left</option>
+          <option value="right">Bubble &#8594; right</option>
+        </select>
+      </div>
+      <div class="lp-tc-row">
+        <span class="lp-tc-label">Fill</span>
+        <button class="tc-swatch oo-swatch" data-oo-prop="bgColor" data-oo-val="none"                title="Transparent" style="background:transparent"></button>
+        <button class="tc-swatch oo-swatch" data-oo-prop="bgColor" data-oo-val="rgba(10,16,28,0.85)"  title="Dark"        style="background:#0a101c"></button>
+        <button class="tc-swatch oo-swatch" data-oo-prop="bgColor" data-oo-val="rgba(43,70,114,0.88)" title="Navy"        style="background:#2B4672"></button>
+        <button class="tc-swatch oo-swatch" data-oo-prop="bgColor" data-oo-val="rgba(255,255,255,0.95)" title="White"     style="background:#fff"></button>
+        <input id="oo-bg-custom" type="color" class="tc-swatch tc-swatch-picker" title="Custom fill" value="#0a101c">
+      </div>
+      <div class="lp-tc-row">
+        <span class="lp-tc-label">Border</span>
+        <button class="tc-swatch oo-swatch" data-oo-prop="borderColor" data-oo-val="none"    title="None"  style="background:transparent"></button>
+        <button class="tc-swatch oo-swatch" data-oo-prop="borderColor" data-oo-val="#ffffff" title="White" style="background:#fff"></button>
+        <button class="tc-swatch oo-swatch" data-oo-prop="borderColor" data-oo-val="#7ab4f0" title="Blue"  style="background:#7ab4f0"></button>
+        <button class="tc-swatch oo-swatch" data-oo-prop="borderColor" data-oo-val="#E86B3A" title="Coral" style="background:#E86B3A"></button>
+        <input id="oo-bd-custom" type="color" class="tc-swatch tc-swatch-picker" title="Custom border" value="#7ab4f0">
+      </div>
+      <div class="lp-tc-row">
+        <span class="lp-tc-label">Corners</span>
+        <select id="oo-radius" class="lp-select">
+          <option value="0">Sharp</option>
+          <option value="6">Slight</option>
+          <option value="12">Rounded</option>
+          <option value="20">Pill</option>
+        </select>
+      </div>
+      <!-- Dynamic sections list (multi-block) -->
+      <div id="oo-blocks-section">
+        <div class="lp-section-label" style="margin-bottom:5px">Sections</div>
+        <div id="oo-blocks-list"></div>
+        <button id="oo-add-block" class="tc-btn" style="width:100%;margin-top:3px">+ Add section</button>
+      </div>
+    </div>
+
+    <!-- Hotspot options — shown when a hotspot is selected -->
+    <div id="lp-hotspot-opts" class="hidden">
+      <div class="lp-section-label">Hotspot — <span id="ho-el-name"></span></div>
+      <div class="lp-wiring-row">
+        <span class="lp-tc-label">Label</span>
+        <input id="ho-label" class="lp-select" type="text" placeholder="Zone label…">
+      </div>
+      <div class="lp-wiring-row">
+        <span class="lp-tc-label">Tooltip</span>
+        <input id="ho-tooltip" class="lp-select" type="text" placeholder="Hover tooltip…">
+      </div>
+      <div class="lp-wiring-row">
+        <span class="lp-tc-label">Popup title</span>
+        <input id="ho-popup-heading" class="lp-select" type="text" placeholder="Popup heading…">
+      </div>
+      <div style="padding:4px 0 2px">
+        <div class="lp-tc-label" style="margin-bottom:3px">Popup body</div>
+        <textarea id="ho-popup-body" class="lp-select lp-textarea" rows="3" placeholder="Popup body text…"></textarea>
+      </div>
+    </div>
+
+    <!-- Element / position info (shown while dragging) -->
+    <div id="layout-props">
+      <p class="lp-empty">Click an element to inspect</p>
+    </div>
+
+    <!-- Button wiring — shown when a CTA or choice button is selected -->
+    <div id="lp-btn-wiring" class="hidden">
+      <div class="lp-section-label">Button — <span id="lp-btn-label"></span></div>
+      <div class="lp-wiring-row">
+        <span class="lp-tc-label">Label</span>
+        <input id="lp-btn-text-input" class="lp-select" type="text" placeholder="Button text…">
+      </div>
+      <div class="lp-wiring-row">
+        <span class="lp-tc-label">Links to</span>
+        <select id="lp-btn-goto" class="lp-select"></select>
+      </div>
+      <div class="lp-wiring-row" id="lp-choice-score-row" style="display:none">
+        <span class="lp-tc-label">Score Δ</span>
+        <input id="lp-choice-score" class="lp-select" type="number" step="1" placeholder="0">
+      </div>
+    </div>
+
+    <div id="layout-mod-count" class="lp-mod-count"></div>
+
+    <!-- Text formatting — shown when a text element is selected -->
+    <div id="lp-text-controls" class="hidden">
+      <div class="lp-section-label">Text — <span id="tc-el-name"></span></div>
+      <input id="tc-label-input" class="lp-text-input" type="text" placeholder="Edit text content…">
+      <div class="lp-tc-row">
+        <button id="tc-preset-h" class="tc-btn tc-preset" title="Heading style">H</button>
+        <button id="tc-preset-s" class="tc-btn tc-preset tc-preset-s" title="Subtext style">S</button>
+        <button id="tc-preset-p" class="tc-btn tc-preset tc-preset-p" title="Body style">¶</button>
+      </div>
+      <div class="lp-tc-row">
+        <button id="tc-bold"      class="tc-btn" title="Bold"><b>B</b></button>
+        <button id="tc-italic"    class="tc-btn" title="Italic"><i>I</i></button>
+        <button id="tc-underline" class="tc-btn" title="Underline"><u>U</u></button>
+      </div>
+      <div class="lp-tc-row">
+        <button id="tc-left"   class="tc-btn" title="Align Left">&#8612;</button>
+        <button id="tc-center" class="tc-btn" title="Center">&#8596;</button>
+        <button id="tc-right"  class="tc-btn" title="Align Right">&#8614;</button>
+      </div>
+      <div class="lp-tc-row lp-tc-size">
+        <span class="lp-tc-label">Size</span>
+        <button id="tc-size-dn" class="tc-btn tc-sm" title="Smaller">&#8722;</button>
+        <input  id="tc-size" type="number" min="8" max="180" step="1" value="16">
+        <button id="tc-size-up" class="tc-btn tc-sm" title="Larger">+</button>
+        <span class="lp-tc-label">px</span>
+      </div>
+      <div class="lp-tc-row lp-tc-colors">
+        <button class="tc-swatch" data-color="#ffffff"   title="White"  style="background:#ffffff"></button>
+        <button class="tc-swatch" data-color="#1a1a2e"   title="Dark"   style="background:#1a1a2e"></button>
+        <button class="tc-swatch" data-color="#2B4672"   title="Navy"   style="background:#2B4672"></button>
+        <button class="tc-swatch" data-color="#E86B3A"   title="Coral"  style="background:#E86B3A"></button>
+        <button class="tc-swatch" data-color="#7ab4f0"   title="Blue"   style="background:#7ab4f0"></button>
+        <input  id="tc-color-custom" type="color" class="tc-swatch tc-swatch-picker" title="Custom color" value="#ffffff">
+      </div>
+    </div>
+
+    <!-- Add to slide -->
+    <div id="lp-add-panel">
+      <div class="lp-section-label" style="padding-top:8px;border-top:1px solid #2a3550">Add to Slide</div>
+      <div class="lp-tc-row">
+        <button id="lp-add-text"    class="tc-btn">+ Text</button>
+        <button id="lp-add-choice"  class="tc-btn">+ Choice</button>
+      </div>
+      <div class="lp-tc-row">
+        <button id="lp-add-hotspot" class="tc-btn" style="flex:1">+ Hotspot</button>
+      </div>
+      <div class="lp-tc-row">
+        <button id="lp-mode-bg"   class="tc-btn lp-mode-btn" data-mode="bg">BG</button>
+        <button id="lp-mode-char" class="tc-btn lp-mode-btn" data-mode="char">Char</button>
+        <button id="lp-mode-img"  class="tc-btn lp-mode-btn" data-mode="img">Img</button>
+      </div>
+      <div id="lp-img-grid"></div>
+    </div>
+
+    <div class="lp-undo-row">
+      <button id="layout-undo" disabled>&#8630; Undo</button>
+      <button id="layout-redo" disabled>Redo &#8631;</button>
+    </div>
+    <div class="lp-actions">
+      <button id="layout-export">Export module.json</button>
+      <button id="layout-clear"  class="lp-danger">Clear changes</button>
+    </div>
+
+  </div><!-- /#layout-panel -->
+
+  <!-- Flow map overlay -->
+  <div id="flow-map" class="hidden">
+    <div id="fm-bar">
+      <span id="fm-title">Flow Map</span>
+      <div id="fm-legend">
+        <span class="fm-leg-item fm-type-title">Title</span>
+        <span class="fm-leg-item fm-type-dialogue">Dialogue</span>
+        <span class="fm-leg-item fm-type-choice">Choice</span>
+        <span class="fm-leg-item fm-type-info">Info</span>
+        <span class="fm-leg-item fm-type-scene">Scene</span>
+      </div>
+      <button id="fm-close">&#10005; Close</button>
+    </div>
+    <div id="fm-canvas">
+      <svg id="fm-svg"><defs>
+        <marker id="fm-arrow" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+          <path d="M0,0 L8,3 L0,6 Z" fill="#4a7ab5"/>
+        </marker>
+        <marker id="fm-arrow-choice" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+          <path d="M0,0 L8,3 L0,6 Z" fill="#E86B3A"/>
+        </marker>
+      </defs></svg>
+      <div id="fm-nodes"></div>
+    </div>
+  </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
   <script src="engine.js"></script>
+  <script src="layout.js"></script>
 </body>
 </html>
