@@ -12,6 +12,14 @@ class LearningEngine {
     this.score      = 50;   // 0 = angry end, 100 = happy end
     this.layoutMode = location.search.includes('layout');
     this.prevSlide  = null; // used for same-bg detection
+
+    // ── Storyline-style interactivity state ──────────────────────────────────
+    this.vars       = {};        // module variables (set/adjust/conditions/%interpolation%)
+    this.visited    = new Set(); // slide ids seen (menu ticks, progress, resume)
+    this.states     = {};        // per-slide element states { "slideId:elId": "visited" }
+    this.quiz       = { answers: {}, attempts: {} }; // question results by slide id
+    this.audioEl    = null;      // single narration/effect channel
+    this.timers     = [];        // pending timeline triggers, cleared on nav
   }
 
   // ─── Init ──────────────────────────────────────────────────────────────────
@@ -29,8 +37,16 @@ class LearningEngine {
     for (const s of this.module.slides) this.slideMap[s.id] = s;
     document.title = this.module.title || document.title;
 
+    // Variables: initial values from the module definition.
+    for (const [k, v] of Object.entries(this.module.variables || {})) this.vars[k] = v;
+
+    // LMS (SCORM 1.2) — no-op when not launched from an LMS.
+    this.scorm = window.ScormAdapter ? new ScormAdapter() : null;
+    this.scorm?.init();
+
     this.scaleStage();
     window.addEventListener('resize', () => this.scaleStage());
+    window.addEventListener('beforeunload', () => { this.persistProgress(); this.scorm?.finish(); });
 
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') document.getElementById('hotspot-popup')?.classList.add('hidden');
@@ -51,9 +67,20 @@ class LearningEngine {
       document.body.classList.add('layout-mode');
       window._layout = new LayoutEditor(this);
       window._layout.init();
+    } else {
+      this.initChrome();
     }
 
-    this.goTo(this.module.startSlide || this.module.slides[0].id);
+    // Deep link (?slide=id) → resume prompt → start slide.
+    const deepLink = new URLSearchParams(location.search).get('slide');
+    const start = this.module.startSlide || this.module.slides[0].id;
+    if (deepLink && this.slideMap[deepLink]) {
+      this.goTo(deepLink);
+    } else if (!this.layoutMode && this.maybeResume(start)) {
+      // maybeResume navigated (or will after the prompt)
+    } else {
+      this.goTo(start);
+    }
   }
 
   // ─── Stage scaling ─────────────────────────────────────────────────────────
@@ -86,6 +113,17 @@ class LearningEngine {
 
     if (!opts.skipHistory && this.current) this.history.push(this.current.id);
     this.current = slide;
+
+    // Leaving a slide cancels its pending timeline triggers + narration.
+    this.timers.forEach(t => clearTimeout(t));
+    this.timers = [];
+    this.stopAudio();
+
+    this.visited.add(id);
+    if (!this.layoutMode) {
+      this.persistProgress();
+      this.updateChrome();
+    }
 
     const render = () => {
       this.renderSlide(slide);
@@ -232,9 +270,32 @@ class LearningEngine {
       case 'dialogue': this.renderDialogue(slide, layer); break;
       case 'choice':   this.renderChoice(slide, layer);   break;
       case 'info':     this.renderInfo(slide, layer);     break;
+      case 'question': this.renderQuestion(slide, layer); break;
+      case 'dragdrop': this.renderDragDrop(slide, layer); break;
+      case 'results':  this.renderResults(slide, layer);  break;
       default:         this.renderElements(slide, layer); break;
     }
     this.renderOverlays(slide, layer);
+
+    // Slide-layer container (Storyline-style layers stack above the base).
+    const layersHost = this.el('div', 'slide-layers');
+    layersHost.id = 'slide-layers-host';
+    layer.appendChild(layersHost);
+    for (const ly of slide.layers || []) {
+      if (ly.visible) this.showLayer(slide, ly.id);
+    }
+
+    if (!this.layoutMode) {
+      // Narration + timeline triggers fire when the slide's timeline starts.
+      if (slide.audio?.src && slide.audio.autoplay !== false) this.playAudio(slide.audio.src);
+      this.fireTriggers(slide, 'timelineStart');
+      for (const trg of slide.triggers || []) {
+        if (trg.on === 'afterDelay') {
+          const t = setTimeout(() => this.runActions(trg.do, slide), (trg.delay ?? 1) * 1000);
+          this.timers.push(t);
+        }
+      }
+    }
   }
 
   renderHotspots(slide, layer) {
@@ -261,10 +322,13 @@ class LearningEngine {
       lbl.textContent = hs.label || hs.id;
       el.appendChild(lbl);
 
-      if (!this.layoutMode && hs.popup) {
+      if (!this.layoutMode && (hs.popup || hs.onClick)) {
         el.addEventListener('click', e => {
           e.stopPropagation();
-          this.showHotspotPopup(hs);
+          if (hs.popup) this.showHotspotPopup(hs);
+          if (hs.onClick) this.runActions(hs.onClick, slide);
+          this.fireTriggers(slide, `click:${hs.id}`);
+          this.applyState(slide.id, hs.id, 'visited');
         });
       }
 
@@ -313,13 +377,13 @@ class LearningEngine {
             blockEl.dataset.overlayId = ov.id;
             blockEl.dataset.blockId   = block.id;
             blockEl.dataset.slide     = slide.id;
-            blockEl.textContent = block.text || '';
+            this.setText(blockEl, block.text || '');
             this.applyTextStyles(blockEl, slide, `_ov_${ov.id}|${block.id}`);
             el.appendChild(blockEl);
           }
         } else {
           el.classList.add(`text-style-${ov.style || 'body'}`);
-          el.textContent = ov.text || 'Text';
+          this.setText(el, ov.text || 'Text');
           this.applyTextStyles(el, slide, '_ov_' + ov.id);
         }
       } else if (ov.type === 'image') {
@@ -330,6 +394,7 @@ class LearningEngine {
         img.style.display = 'block';
         el.appendChild(img);
       }
+      this.bindElementTriggers(el, ov, slide);
       layer.appendChild(el);
       this.animateEnter(el, ov.enter || 'fade', ov.delay || 0);
     }
@@ -344,13 +409,13 @@ class LearningEngine {
 
     if (slide.card?.title) {
       const h1 = this.el('h1', '', { 'data-editable-text': 'card.title', 'data-slide': slide.id });
-      h1.textContent = slide.card.title;
+      this.setText(h1, slide.card.title);
       this.applyTextStyles(h1, slide, 'card.title');
       card.appendChild(h1);
     }
     if (slide.card?.subtitle) {
       const p = this.el('p', 'title-subtitle', { 'data-editable-text': 'card.subtitle', 'data-slide': slide.id });
-      p.textContent = slide.card.subtitle;
+      this.setText(p, slide.card.subtitle);
       this.applyTextStyles(p, slide, 'card.subtitle');
       card.appendChild(p);
     }
@@ -385,7 +450,7 @@ class LearningEngine {
     bubble.style.top  = pos.y || '18%';
 
     const p = this.el('p', 'bubble-text', { 'data-editable-text': 'text', 'data-slide': slide.id });
-    p.textContent = slide.text || '';
+    this.setText(p, slide.text || '');
     this.applyTextStyles(p, slide, 'text');
     bubble.appendChild(p);
 
@@ -422,7 +487,7 @@ class LearningEngine {
     }
 
     const q = this.el('p', 'choice-question', { 'data-editable-text': 'question', 'data-slide': slide.id });
-    q.textContent = slide.question || '';
+    this.setText(q, slide.question || '');
     this.applyTextStyles(q, slide, 'question');
     card.appendChild(q);
 
@@ -434,11 +499,12 @@ class LearningEngine {
         'data-editable-btn':  bKey,
         'data-slide':         slide.id,
       });
-      btn.textContent = c.label;
+      this.setText(btn, c.label);
       this.applyTextStyles(btn, slide, `choices.${i}.label`);
       btn.addEventListener('click', () => {
         if (this.layoutMode) return;
         if (c.score != null) this.updateScore(c.score);
+        if (c.do) this.runActions(c.do, slide);
         if (c.goto) this.goTo(c.goto, { fadeColor: c.fadeColor });
       });
       this.applyBtnMod(btn, slide, bKey);
@@ -456,13 +522,13 @@ class LearningEngine {
 
     if (slide.heading) {
       const h2 = this.el('h2', '', { 'data-editable-text': 'heading', 'data-slide': slide.id });
-      h2.textContent = slide.heading;
+      this.setText(h2, slide.heading);
       this.applyTextStyles(h2, slide, 'heading');
       card.appendChild(h2);
     }
     if (slide.text) {
       const p = this.el('p', '', { 'data-editable-text': 'text', 'data-slide': slide.id });
-      p.textContent = slide.text;
+      this.setText(p, slide.text);
       this.applyTextStyles(p, slide, 'text');
       card.appendChild(p);
     }
@@ -514,6 +580,7 @@ class LearningEngine {
   renderElements(slide, layer) {
     for (const def of slide.elements || []) {
       const el = this.makeEl(def);
+      this.bindElementTriggers(el, def, slide);
       layer.appendChild(el);
       this.animateEl(el, def);
       if (this.layoutMode && window._layout) window._layout.makeLegacyDraggable(el, def, slide.id);
@@ -646,6 +713,610 @@ class LearningEngine {
       case 'zoom-in':     gsap.from(el, { scale: 0.86, opacity: 0, duration: dur, delay: d, ease: 'back.out(1.4)' }); break;
       case 'zoom-out':    gsap.from(el, { scale: 1.14, opacity: 0, duration: dur, delay: d, ease }); break;
     }
+  }
+
+  // ─── Variables & interpolation ─────────────────────────────────────────────
+
+  /** Replace %varName% references with live values (plus %score%). */
+  t(str) {
+    if (typeof str !== 'string' || !str.includes('%')) return str ?? '';
+    return str.replace(/%([a-zA-Z0-9_.]+)%/g, (m, name) => {
+      if (name === 'score')      return String(this.score);
+      if (name === 'quizScore')  return String(this.quizScore().pct);
+      if (name === 'quizPoints') return String(this.quizScore().points);
+      return this.vars[name] !== undefined ? String(this.vars[name]) : m;
+    });
+  }
+
+  setVar(name, value) {
+    this.vars[name] = value;
+    this.refreshInterpolated();
+  }
+
+  /** Re-render live %var% text without rebuilding the slide. */
+  refreshInterpolated() {
+    document.querySelectorAll('[data-tpl]').forEach(el => {
+      el.textContent = this.t(el.dataset.tpl);
+    });
+  }
+
+  /** Set text + remember the template so variable changes update it live. */
+  setText(el, raw) {
+    el.textContent = this.t(raw);
+    if (typeof raw === 'string' && raw.includes('%')) el.dataset.tpl = raw;
+  }
+
+  // ─── Triggers, actions, conditions (the Storyline heart) ──────────────────
+
+  /** Run a slide's triggers for one event ("timelineStart", "click:<id>"…). */
+  fireTriggers(slide, event) {
+    for (const trg of slide.triggers || []) {
+      if (trg.on === event) this.runActions(trg.do, slide);
+    }
+  }
+
+  evalCondition(c) {
+    const left = c.var === 'score' ? this.score
+      : c.var === 'quizScore' ? this.quizScore().pct
+      : this.vars[c.var];
+    const right = c.value;
+    switch (c.op || '==') {
+      case '==': return left == right;   // eslint-disable-line eqeqeq
+      case '!=': return left != right;   // eslint-disable-line eqeqeq
+      case '>':  return Number(left) >  Number(right);
+      case '>=': return Number(left) >= Number(right);
+      case '<':  return Number(left) <  Number(right);
+      case '<=': return Number(left) <= Number(right);
+      default:   return false;
+    }
+  }
+
+  /** Execute an action list. Each action may carry `if: [conditions]` (AND). */
+  runActions(actions, slide) {
+    for (const a of actions || []) {
+      if (a.if && !a.if.every(c => this.evalCondition(c))) continue;
+      switch (a.action) {
+        case 'set':        this.setVar(a.var, a.value); break;
+        case 'adjust':     this.setVar(a.var, (Number(this.vars[a.var]) || 0) + Number(a.value ?? 1)); break;
+        case 'toggle':     this.setVar(a.var, !this.vars[a.var]); break;
+        case 'score':      this.updateScore(Number(a.value) || 0); break;
+        case 'goto':       this.goTo(a.slide, { fadeColor: a.fadeColor }); return; // nav ends the list
+        case 'back':       this.goBack(); return;
+        case 'showLayer':  this.showLayer(slide, a.layer); break;
+        case 'hideLayer':  this.hideLayer(a.layer); break;
+        case 'setState':   this.applyState(slide.id, a.target, a.state); break;
+        case 'playAudio':  this.playAudio(a.src); break;
+        case 'stopAudio':  this.stopAudio(); break;
+        case 'resetQuiz':  this.quiz = { answers: {}, attempts: {} }; break;
+        case 'complete':   this.scorm?.setStatus(a.status || 'completed'); this.persistProgress(); break;
+        default: console.warn('Unknown action', a);
+      }
+    }
+  }
+
+  goBack() {
+    const prev = this.history.pop();
+    if (prev) this.goTo(prev, { skipHistory: true });
+  }
+
+  // ─── Slide layers ──────────────────────────────────────────────────────────
+
+  layerDef(slide, layerId) {
+    return (slide.layers || []).find(l => l.id === layerId) || null;
+  }
+
+  showLayer(slide, layerId) {
+    const def = this.layerDef(slide, layerId);
+    const host = document.getElementById('slide-layers-host');
+    if (!def || !host) return;
+    this.hideLayer(layerId); // never double-stack the same layer
+
+    const wrap = this.el('div', 'slide-layer-el', { 'data-layer-id': layerId });
+    if (def.modal) {
+      wrap.classList.add('layer-modal');
+      const scrim = this.el('div', 'layer-scrim');
+      if (def.dismissable !== false) scrim.addEventListener('click', () => this.hideLayer(layerId));
+      wrap.appendChild(scrim);
+    }
+    if (def.hideBase) document.getElementById('slide-layer').classList.add('base-hidden');
+
+    const content = this.el('div', 'layer-content');
+    wrap.appendChild(content);
+    // A layer renders like a miniature slide: overlays + elements + hotspots.
+    this.renderOverlays({ ...def, id: `${slide.id}~${layerId}` }, content);
+    for (const elDef of def.elements || []) {
+      const el = this.makeEl(elDef);
+      this.bindElementTriggers(el, elDef, slide);
+      content.appendChild(el);
+      this.animateEl(el, elDef);
+    }
+    if (def.closeButton !== false && def.modal) {
+      const x = this.el('button', 'layer-close');
+      x.textContent = '✕';
+      x.addEventListener('click', () => this.hideLayer(layerId));
+      content.appendChild(x);
+    }
+    host.appendChild(wrap);
+    this.animateEnter(wrap, def.enter || 'fade');
+    if (!this.layoutMode) this.fireTriggers(slide, `layerShow:${layerId}`);
+  }
+
+  hideLayer(layerId) {
+    document.querySelectorAll(`[data-layer-id="${CSS.escape(layerId)}"]`).forEach(el => el.remove());
+    if (!document.querySelector('.slide-layer-el')) {
+      document.getElementById('slide-layer')?.classList.remove('base-hidden');
+    }
+  }
+
+  // ─── Object states ─────────────────────────────────────────────────────────
+
+  applyState(slideId, targetId, stateName) {
+    this.states[`${slideId}:${targetId}`] = stateName;
+    const el = document.querySelector(`[data-el-id="${CSS.escape(targetId)}"]`);
+    if (el) this.paintState(el, stateName);
+  }
+
+  paintState(el, stateName) {
+    [...el.classList].filter(c => c.startsWith('state-')).forEach(c => el.classList.remove(c));
+    if (stateName && stateName !== 'normal') el.classList.add(`state-${stateName}`);
+  }
+
+  /** Wire an element definition's id, saved state, and click triggers. */
+  bindElementTriggers(el, def, slide) {
+    if (!def.id) return;
+    el.dataset.elId = def.id;
+    const saved = this.states[`${slide.id}:${def.id}`];
+    if (saved) this.paintState(el, saved);
+    const hasClick = (slide.triggers || []).some(t => t.on === `click:${def.id}`) || def.onClick;
+    if (hasClick && !this.layoutMode) {
+      el.classList.add('has-trigger');
+      el.addEventListener('click', e => {
+        e.stopPropagation();
+        if (def.autoVisited !== false) this.applyState(slide.id, def.id, 'visited');
+        if (def.onClick) this.runActions(def.onClick, slide);
+        this.fireTriggers(slide, `click:${def.id}`);
+      });
+    }
+  }
+
+  // ─── Question & results slides (assessment) ────────────────────────────────
+
+  renderQuestion(slide, layer) {
+    this.appendCharacter(slide, layer);
+    const card = this.el('div', 'question-card', { 'data-editable': 'card', 'data-slide': slide.id });
+    if (slide._cardPos) this.applyPos(card, slide._cardPos, true);
+
+    const q = this.el('p', 'question-text', { 'data-editable-text': 'question', 'data-slide': slide.id });
+    this.setText(q, slide.question || '');
+    this.applyTextStyles(q, slide, 'question');
+    card.appendChild(q);
+
+    const multi = slide.mode === 'multiple';
+    const chosen = new Set(this.quiz.answers[slide.id]?.chosen || []);
+    const already = this.quiz.answers[slide.id]?.submitted;
+
+    // Text-entry mode: a typed answer instead of options.
+    if (slide.mode === 'text') {
+      const input = this.el('input', 'q-input');
+      input.type = 'text';
+      input.placeholder = slide.placeholder || 'Type your answer\u2026';
+      if (already) { input.value = this.quiz.answers[slide.id]?.chosen || ''; input.disabled = true; }
+      card.appendChild(input);
+
+      const submitT = this.el('button', 'btn-primary btn-submit');
+      submitT.textContent = slide.submitLabel || 'Submit';
+      if (already) submitT.disabled = true;
+      const doSubmit = () => {
+        if (this.layoutMode || !input.value.trim()) return;
+        if (slide.saveTo) this.setVar(slide.saveTo, input.value.trim());
+        const correct = this.textMatches(slide, input.value);
+        this.applyGrade(slide, correct, { chosen: input.value.trim() }, card);
+      };
+      submitT.addEventListener('click', doSubmit);
+      input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.stopPropagation(); doSubmit(); } });
+      card.appendChild(submitT);
+
+      layer.appendChild(card);
+      this.animateEnter(card, slide.cardEnter || 'slide-up', slide.cardDelay);
+      return;
+    }
+
+    const list = this.el('div', 'question-options');
+    (slide.options || []).forEach((opt, i) => {
+      const btn = this.el('button', 'option-btn', { 'data-editable-text': `options.${i}.label`, 'data-slide': slide.id });
+      this.setText(btn, opt.label);
+      if (chosen.has(i)) btn.classList.add('selected');
+      if (already) btn.disabled = true;
+      btn.addEventListener('click', () => {
+        if (this.layoutMode || already) return;
+        if (multi) {
+          btn.classList.toggle('selected');
+          chosen.has(i) ? chosen.delete(i) : chosen.add(i);
+        } else {
+          list.querySelectorAll('.option-btn').forEach(b => b.classList.remove('selected'));
+          btn.classList.add('selected');
+          chosen.clear(); chosen.add(i);
+        }
+      });
+      list.appendChild(btn);
+    });
+    card.appendChild(list);
+
+    const submit = this.el('button', 'btn-primary btn-submit');
+    submit.textContent = slide.submitLabel || 'Submit';
+    if (already) submit.disabled = true;
+    submit.addEventListener('click', () => {
+      if (this.layoutMode || !chosen.size) return;
+      this.gradeQuestion(slide, [...chosen], card);
+    });
+    card.appendChild(submit);
+
+    layer.appendChild(card);
+    this.animateEnter(card, slide.cardEnter || 'slide-up', slide.cardDelay);
+  }
+
+  gradeQuestion(slide, chosen, card) {
+    const correctSet = new Set(slide.correct || []);
+    const correct = chosen.length === correctSet.size && chosen.every(i => correctSet.has(i));
+    this.applyGrade(slide, correct, { chosen }, card, () => {
+      card.querySelectorAll('.option-btn').forEach((b, i) => {
+        if (correctSet.has(i)) b.classList.add('reveal-correct');
+        else if (chosen.includes(i)) b.classList.add('reveal-incorrect');
+      });
+    });
+  }
+
+  /** Shared grading flow: attempts, feedback layers, lockout, LMS persist. */
+  applyGrade(slide, correct, record, card, revealFn) {
+    const attempts = (this.quiz.attempts[slide.id] || 0) + 1;
+    this.quiz.attempts[slide.id] = attempts;
+    const maxAttempts = slide.attempts ?? 1;
+    const outOfTries = attempts >= maxAttempts;
+
+    if (correct || outOfTries) {
+      this.quiz.answers[slide.id] = {
+        ...record, correct,
+        points: correct ? (slide.points ?? 10) : 0,
+        submitted: true,
+      };
+      card.querySelectorAll('.option-btn, .btn-submit, .q-input').forEach(b => (b.disabled = true));
+      if (revealFn) revealFn();
+      this.persistProgress();
+    }
+
+    const layerId = correct ? 'correct' : outOfTries ? 'incorrect' : 'tryAgain';
+    if (this.layerDef(this.current, layerId)) {
+      this.showLayer(this.current, layerId);
+    } else if (!correct && !outOfTries) {
+      // No authored try-again layer: quick shake as default feedback.
+      gsap.fromTo(card, { x: -8 }, { x: 0, duration: 0.4, ease: 'elastic.out(1, 0.35)' });
+    } else if (slide.next) {
+      this.goTo(slide.next);
+    }
+    if (!this.layoutMode) this.fireTriggers(slide, correct ? 'correct' : 'incorrect');
+    return { correct, outOfTries };
+  }
+
+  /** Text-entry match: trimmed, case-insensitive, whitespace-collapsed. */
+  textMatches(slide, input) {
+    const norm = v => String(v).trim().toLowerCase().replace(/\s+/g, ' ');
+    return (slide.answers || []).some(a => norm(a) === norm(input));
+  }
+
+  /** Every item sits on its correct home target. */
+  dragIsCorrect(slide, placements) {
+    return (slide.items || []).length > 0
+      && (slide.items || []).every(it => placements[it.id] === it.target);
+  }
+
+  // \u2500\u2500\u2500 Drag-and-drop slides \u2500\u2500\u2500
+
+  renderDragDrop(slide, layer) {
+    const saved = this.quiz.answers[slide.id];
+    const placements = { ...(saved?.placements || {}) };
+    const already = saved?.submitted;
+
+    if (slide.question) {
+      const q = this.el('p', 'dd-question', { 'data-editable-text': 'question', 'data-slide': slide.id });
+      this.setText(q, slide.question);
+      this.applyTextStyles(q, slide, 'question');
+      layer.appendChild(q);
+    }
+
+    // Targets first (items render above them).
+    const targetEls = {};
+    for (const t of slide.targets || []) {
+      const el = this.el('div', 'drop-target', { 'data-target-id': t.id });
+      el.style.left = t.x; el.style.top = t.y;
+      el.style.width = t.w || '20%'; el.style.height = t.h || '18%';
+      if (t.label) {
+        const lbl = this.el('div', 'drop-target-label');
+        this.setText(lbl, t.label);
+        el.appendChild(lbl);
+      }
+      layer.appendChild(el);
+      targetEls[t.id] = el;
+    }
+
+    const stage = document.getElementById('stage');
+    const toPct = (clientX, clientY) => {
+      const r = stage.getBoundingClientRect();
+      return {
+        x: ((clientX - r.left) / r.width) * 100,
+        y: ((clientY - r.top) / r.height) * 100,
+      };
+    };
+
+    const snapInto = (itemEl, targetId) => {
+      const t = (slide.targets || []).find(x => x.id === targetId);
+      if (!t) return;
+      const n = Object.values(placements).filter(v => v === targetId).length - 1;
+      itemEl.style.left = 'calc(' + t.x + ' + ' + (8 + Math.max(0, n) * 26) + 'px)';
+      itemEl.style.top  = 'calc(' + t.y + ' + 10px)';
+    };
+
+    for (const it of slide.items || []) {
+      const el = this.el('div', 'drag-item', { 'data-item-id': it.id });
+      el.style.left = it.x; el.style.top = it.y;
+      if (it.w) el.style.width = it.w;
+      if (it.src) {
+        const img = this.el('img'); img.src = it.src; el.appendChild(img);
+      }
+      if (it.label) {
+        const lbl = this.el('span');
+        this.setText(lbl, it.label);
+        el.appendChild(lbl);
+      }
+      layer.appendChild(el);
+      if (placements[it.id]) snapInto(el, placements[it.id]);
+      if (already || this.layoutMode) continue;
+
+      el.addEventListener('pointerdown', down => {
+        down.preventDefault();
+        el.setPointerCapture(down.pointerId);
+        el.classList.add('dragging');
+        const move = mv => {
+          const pnt = toPct(mv.clientX, mv.clientY);
+          el.style.left = (pnt.x - 4) + '%';
+          el.style.top  = (pnt.y - 3) + '%';
+        };
+        const up = uv => {
+          el.classList.remove('dragging');
+          el.removeEventListener('pointermove', move);
+          el.removeEventListener('pointerup', up);
+          const pnt = toPct(uv.clientX, uv.clientY);
+          const hit = (slide.targets || []).find(t => {
+            const tx = parseFloat(t.x), ty = parseFloat(t.y);
+            const tw = parseFloat(t.w || '20'), th = parseFloat(t.h || '18');
+            return pnt.x >= tx && pnt.x <= tx + tw && pnt.y >= ty && pnt.y <= ty + th;
+          });
+          if (hit) {
+            placements[it.id] = hit.id;
+            snapInto(el, hit.id);
+            if (targetEls[hit.id]) targetEls[hit.id].classList.add('has-item');
+          } else {
+            delete placements[it.id];
+            el.style.left = it.x; el.style.top = it.y;
+          }
+        };
+        el.addEventListener('pointermove', move);
+        el.addEventListener('pointerup', up);
+      });
+    }
+
+    const bar = this.el('div', 'dd-submit-bar');
+    const submit = this.el('button', 'btn-primary btn-submit');
+    submit.textContent = slide.submitLabel || 'Submit';
+    if (already) submit.disabled = true;
+    submit.addEventListener('click', () => {
+      if (this.layoutMode) return;
+      const correct = this.dragIsCorrect(slide, placements);
+      this.applyGrade(slide, correct, { placements: { ...placements } }, layer, () => {
+        for (const it of slide.items || []) {
+          const el2 = layer.querySelector('[data-item-id="' + CSS.escape(it.id) + '"]');
+          if (el2) {
+            el2.classList.add(placements[it.id] === it.target ? 'reveal-correct' : 'reveal-incorrect');
+            el2.classList.add('locked');
+          }
+        }
+      });
+    });
+    bar.appendChild(submit);
+    layer.appendChild(bar);
+  }
+
+  quizScore() {
+    const graded = Object.values(this.quiz.answers).filter(a => a.submitted);
+    const points = graded.reduce((s, a) => s + a.points, 0);
+    const total = this.module.slides
+      .filter(s => s.type === 'question')
+      .reduce((s, q) => s + (q.points ?? 10), 0);
+    const pct = total > 0 ? Math.round((points / total) * 100) : 0;
+    return { points, total, pct, answered: graded.length };
+  }
+
+  renderResults(slide, layer) {
+    const { points, total, pct } = this.quizScore();
+    const passing = slide.passingScore ?? 70;
+    const passed = pct >= passing;
+
+    const card = this.el('div', 'results-card', { 'data-editable': 'card', 'data-slide': slide.id });
+    if (slide._cardPos) this.applyPos(card, slide._cardPos, true);
+
+    const h2 = this.el('h2');
+    this.setText(h2, slide.heading || (passed ? 'Well done.' : 'Not quite yet.'));
+    card.appendChild(h2);
+
+    const scoreEl = this.el('div', `results-score ${passed ? 'pass' : 'fail'}`);
+    scoreEl.textContent = `${pct}%`;
+    card.appendChild(scoreEl);
+
+    const detail = this.el('p', 'results-detail');
+    detail.textContent = `${points} of ${total} points · passing score ${passing}%`;
+    card.appendChild(detail);
+
+    if (slide.text) {
+      const p = this.el('p');
+      this.setText(p, slide.text);
+      card.appendChild(p);
+    }
+
+    const row = this.el('div', 'results-actions');
+    const nextId = passed ? (slide.passNext || slide.next) : (slide.failNext || slide.next);
+    if (nextId) {
+      const btn = this.el('button', 'btn-primary btn-continue');
+      btn.textContent = passed ? (slide.passLabel || 'Continue') : (slide.failLabel || 'Continue');
+      btn.addEventListener('click', () => { if (!this.layoutMode) this.goTo(nextId); });
+      row.appendChild(btn);
+    }
+    if (slide.retrySlide) {
+      const retry = this.el('button', 'btn-primary btn-retry');
+      retry.textContent = slide.retryLabel || 'Try again';
+      retry.addEventListener('click', () => {
+        if (this.layoutMode) return;
+        this.quiz = { answers: {}, attempts: {} };
+        this.goTo(slide.retrySlide);
+      });
+      row.appendChild(retry);
+    }
+    card.appendChild(row);
+
+    layer.appendChild(card);
+    this.animateEnter(card, slide.cardEnter || 'zoom-in', slide.cardDelay);
+
+    // Report to the LMS the moment results are shown.
+    this.scorm?.setScore(pct);
+    this.scorm?.setStatus(passed ? 'passed' : 'failed');
+  }
+
+  // ─── Player chrome: menu, progress, prev/next ──────────────────────────────
+
+  initChrome() {
+    const cfg = this.module.player || {};
+    const chrome = document.getElementById('player-chrome');
+    if (!chrome || cfg.enabled === false) return;
+    chrome.classList.remove('hidden');
+
+    document.getElementById('chrome-title').textContent = this.module.title || '';
+    document.getElementById('chrome-menu-btn')?.addEventListener('click', () => {
+      document.getElementById('chrome-sidebar')?.classList.toggle('open');
+    });
+    document.getElementById('chrome-prev')?.addEventListener('click', () => this.goBack());
+    document.getElementById('chrome-next')?.addEventListener('click', () => {
+      // "Next" follows the slide's own primary path when it has one.
+      const s = this.current;
+      const nid = s?.next || s?.choices?.[0]?.goto;
+      if (nid) this.goTo(nid);
+    });
+
+    if (cfg.menu === false) document.getElementById('chrome-menu-btn')?.classList.add('hidden');
+    if (cfg.prevNext === false) {
+      document.getElementById('chrome-prev')?.classList.add('hidden');
+      document.getElementById('chrome-next')?.classList.add('hidden');
+    }
+    this.buildMenu();
+  }
+
+  /** Sidebar outline: slides with a menuTitle (or all, if player.menuAll). */
+  buildMenu() {
+    const list = document.getElementById('chrome-menu-list');
+    if (!list) return;
+    list.innerHTML = '';
+    const items = this.module.slides.filter(s =>
+      s.menuTitle || this.module.player?.menuAll);
+    for (const s of items) {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.textContent = s.menuTitle || s.id;
+      btn.dataset.slideId = s.id;
+      btn.addEventListener('click', () => {
+        this.goTo(s.id);
+        document.getElementById('chrome-sidebar')?.classList.remove('open');
+      });
+      li.appendChild(btn);
+      list.appendChild(li);
+    }
+  }
+
+  updateChrome() {
+    const bar = document.getElementById('chrome-progress-fill');
+    if (bar) {
+      const pct = Math.round((this.visited.size / this.module.slides.length) * 100);
+      bar.style.width = `${Math.min(100, pct)}%`;
+    }
+    document.querySelectorAll('#chrome-menu-list button').forEach(btn => {
+      btn.classList.toggle('visited', this.visited.has(btn.dataset.slideId));
+      btn.classList.toggle('current', btn.dataset.slideId === this.current?.id);
+    });
+    const prev = document.getElementById('chrome-prev');
+    if (prev) prev.disabled = this.history.length === 0;
+    const next = document.getElementById('chrome-next');
+    if (next) next.disabled = !(this.current?.next || this.current?.choices?.length);
+  }
+
+  // ─── Progress persistence & resume ─────────────────────────────────────────
+
+  storageKey() { return `hlm-progress:${this.module.title || 'module'}`; }
+
+  persistProgress() {
+    try {
+      localStorage.setItem(this.storageKey(), JSON.stringify({
+        at: this.current?.id,
+        score: this.score,
+        vars: this.vars,
+        visited: [...this.visited],
+        states: this.states,
+        quiz: this.quiz,
+        history: this.history.slice(-40),
+      }));
+    } catch { /* private mode */ }
+    this.scorm?.setSuspendData(JSON.stringify({ at: this.current?.id, score: this.score }));
+  }
+
+  /** Offer to resume. Returns true when it handled navigation. */
+  maybeResume(startId) {
+    const mode = this.module.resume || 'prompt';
+    if (mode === 'never') return false;
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(this.storageKey()) || 'null'); } catch { /* ignore */ }
+    if (!saved?.at || !this.slideMap[saved.at] || saved.at === startId) return false;
+
+    const restore = () => {
+      this.score   = saved.score ?? this.score;
+      this.vars    = { ...this.vars, ...saved.vars };
+      this.visited = new Set(saved.visited || []);
+      this.states  = saved.states || {};
+      this.quiz    = saved.quiz || this.quiz;
+      this.history = saved.history || [];
+      this.goTo(saved.at, { skipHistory: true });
+    };
+
+    if (mode === 'auto') { restore(); return true; }
+
+    // prompt
+    const bar = document.getElementById('resume-bar');
+    if (!bar) { restore(); return true; }
+    bar.classList.remove('hidden');
+    document.getElementById('resume-yes').onclick = () => { bar.classList.add('hidden'); restore(); };
+    document.getElementById('resume-no').onclick = () => {
+      bar.classList.add('hidden');
+      try { localStorage.removeItem(this.storageKey()); } catch { /* ignore */ }
+    };
+    this.goTo(startId); // show the start behind the prompt
+    return true;
+  }
+
+  // ─── Audio ─────────────────────────────────────────────────────────────────
+
+  playAudio(src) {
+    if (!src) return;
+    this.stopAudio();
+    this.audioEl = new Audio(src);
+    this.audioEl.play().catch(() => { /* autoplay blocked until first gesture */ });
+  }
+
+  stopAudio() {
+    if (this.audioEl) { this.audioEl.pause(); this.audioEl = null; }
   }
 
   // ─── Helpers ───────────────────────────────────────────────────────────────

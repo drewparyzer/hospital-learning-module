@@ -10,6 +10,23 @@
 </head>
 <body>
 
+  <!-- ── Player chrome: title, menu, progress, prev/next ─────────────────── -->
+  <div id="player-chrome" class="hidden">
+    <button id="chrome-menu-btn" title="Menu">☰</button>
+    <span id="chrome-title"></span>
+    <div id="chrome-progress"><div id="chrome-progress-fill"></div></div>
+    <button id="chrome-prev" title="Back">‹</button>
+    <button id="chrome-next" title="Next">›</button>
+  </div>
+  <nav id="chrome-sidebar"><ul id="chrome-menu-list"></ul></nav>
+
+  <!-- ── Resume prompt ────────────────────────────────────────────────────── -->
+  <div id="resume-bar" class="hidden">
+    <span>Pick up where you left off?</span>
+    <button id="resume-yes" class="btn-primary">Resume</button>
+    <button id="resume-no">Start over</button>
+  </div>
+
   <!-- Relationship meter — only shown on dialogue/choice slides -->
   <div id="hud" class="hidden">
     <div class="meter-wrap">
@@ -293,6 +310,7 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="scorm.js"></script>
   <script src="engine.js"></script>
   <script src="layout.js"></script>
 </body>

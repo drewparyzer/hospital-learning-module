@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest identifier="com.module.a-shift-in-understanding" version="1.2"
+    xmlns="http://www.imsproject.org/xsd/imscp_rootv1p1p2"
+    xmlns:adlcp="http://www.adlnet.org/xsd/adlcp_rootv1p2"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsproject.org/xsd/imscp_rootv1p1p2 imscp_rootv1p1p2.xsd
+                        http://www.imsglobal.org/xsd/imsmd_rootv1p2p1 imsmd_rootv1p2p1.xsd
+                        http://www.adlnet.org/xsd/adlcp_rootv1p2 adlcp_rootv1p2.xsd">
+  <metadata>
+    <schema>ADL SCORM</schema>
+    <schemaversion>1.2</schemaversion>
+  </metadata>
+  <organizations default="ORG-1">
+    <organization identifier="ORG-1">
+      <title>A Shift in Understanding</title>
+      <item identifier="ITEM-1" identifierref="RES-1">
+        <title>A Shift in Understanding</title>
+      </item>
+    </organization>
+  </organizations>
+  <resources>
+    <resource identifier="RES-1" type="webcontent" adlcp:scormtype="sco" href="index.html">
+        <file href="imsmanifest.xml"/>
+        <file href="engine.js"/>
+        <file href="images/.gitkeep"/>
+        <file href="images/bg-reception.png"/>
+        <file href="images/Clara Standing.png"/>
+        <file href="images/clara-waving.png"/>
+        <file href="images/Desk Setting.png"/>
+        <file href="images/Hospital Room Setting.png"/>
+        <file href="images/Lingo (Nurse to PT).png"/>
+        <file href="images/Lingo (PT to Nurse).png"/>
+        <file href="images/Outside Hospital Room Setting.png"/>
+        <file href="index.html"/>
+        <file href="layout.js"/>
+        <file href="module.json"/>
+        <file href="scorm.js"/>
+        <file href="style.css"/>
+    </resource>
+  </resources>
+</manifest>

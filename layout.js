@@ -41,6 +41,7 @@ class LayoutEditor {
     if (panel) panel.classList.remove('hidden');
 
     this.addGuides();
+    this.initTriggerPanel();
 
     document.getElementById('layout-export')?.addEventListener('click', () => this.exportJSON());
     document.getElementById('layout-clear')?.addEventListener('click', () => {
@@ -340,6 +341,7 @@ class LayoutEditor {
   }
 
   onSlideRendered(slide) {
+    this.refreshTriggerPanel(slide);
     this.currentSlide = slide;
     this.selectedOverlayEl = null;
     this.selectedOverlayData = null;
@@ -1112,6 +1114,224 @@ class LayoutEditor {
   }
 
   // ─── Persistence ───────────────────────────────────────────────────────────
+
+  // \u2500\u2500\u2500 Trigger authoring \u2500\u2500\u2500
+
+  initTriggerPanel() {
+    const host = document.getElementById('layout-panel');
+    if (!host || document.getElementById('trigger-panel')) return;
+    const panel = document.createElement('div');
+    panel.id = 'trigger-panel';
+    panel.innerHTML = '<h3>Triggers</h3><div id="trigger-list"></div>' +
+      '<button id="trigger-add" style="width:100%;margin-top:4px">+ Add trigger</button>' +
+      '<div id="trigger-editor" class="hidden"></div>';
+    host.appendChild(panel);
+    document.getElementById('trigger-add').addEventListener('click', () => {
+      if (this.currentSlide) this.openTriggerEditor(this.currentSlide, -1);
+    });
+  }
+
+  refreshTriggerPanel(slide) {
+    const list = document.getElementById('trigger-list');
+    if (!list) return;
+    list.innerHTML = '';
+    (slide.triggers || []).forEach((t, i) => {
+      const row = document.createElement('div');
+      row.className = 'trg-row';
+      const summary = t.on + (t.on === 'afterDelay' ? ' (' + (t.delay ?? 1) + 's)' : '') +
+        ' \u2192 ' + (t.do || []).map(a => a.action).join(', ');
+      row.innerHTML = '<code title="' + summary.replace(/"/g, '&quot;') + '">' + summary + '</code>';
+      const edit = document.createElement('button');
+      edit.textContent = '\u270e';
+      edit.addEventListener('click', () => this.openTriggerEditor(slide, i));
+      const del = document.createElement('button');
+      del.textContent = '\u00d7';
+      del.addEventListener('click', () => {
+        this.pushUndo();
+        const triggers = (slide.triggers || []).filter((_, j) => j !== i);
+        this.saveMod(slide.id, 'triggers', triggers);
+        this.refreshTriggerPanel(slide);
+      });
+      row.appendChild(edit);
+      row.appendChild(del);
+      list.appendChild(row);
+    });
+    if (!(slide.triggers || []).length) {
+      list.innerHTML = '<div class="trg-row"><code style="opacity:0.5">none</code></div>';
+    }
+  }
+
+  /** Element ids on this slide that can receive click triggers. */
+  triggerTargets(slide) {
+    const ids = [];
+    for (const h of slide.hotspots || []) if (h.id) ids.push(h.id);
+    for (const o of slide.overlays || []) if (o.id) ids.push(o.id);
+    for (const e of slide.elements || []) if (e.id) ids.push(e.id);
+    return ids;
+  }
+
+  openTriggerEditor(slide, index) {
+    const ed = document.getElementById('trigger-editor');
+    if (!ed) return;
+    ed.classList.remove('hidden');
+    const existing = index >= 0 ? (slide.triggers || [])[index] : null;
+
+    const events = ['timelineStart', 'afterDelay', 'correct', 'incorrect'];
+    for (const id of this.triggerTargets(slide)) events.push('click:' + id);
+    for (const l of slide.layers || []) events.push('layerShow:' + l.id);
+
+    ed.innerHTML = '';
+    const evSel = document.createElement('select');
+    for (const ev of events) {
+      const o = document.createElement('option');
+      o.value = o.textContent = ev;
+      evSel.appendChild(o);
+    }
+    if (existing) evSel.value = existing.on;
+    ed.appendChild(evSel);
+
+    const delayIn = document.createElement('input');
+    delayIn.type = 'number';
+    delayIn.step = '0.5';
+    delayIn.placeholder = 'delay (seconds)';
+    delayIn.value = existing?.delay ?? 1;
+    delayIn.style.display = evSel.value === 'afterDelay' ? '' : 'none';
+    evSel.addEventListener('change', () => {
+      delayIn.style.display = evSel.value === 'afterDelay' ? '' : 'none';
+    });
+    ed.appendChild(delayIn);
+
+    const actionsHost = document.createElement('div');
+    ed.appendChild(actionsHost);
+
+    const ACTIONS = ['set', 'adjust', 'toggle', 'score', 'goto', 'back', 'showLayer',
+      'hideLayer', 'setState', 'playAudio', 'stopAudio', 'resetQuiz', 'complete'];
+    const FIELDS = {
+      set: ['var', 'value'], adjust: ['var', 'value'], toggle: ['var'],
+      score: ['value'], goto: ['slide'], showLayer: ['layer'], hideLayer: ['layer'],
+      setState: ['target', 'state'], playAudio: ['src'], complete: ['value'],
+      back: [], stopAudio: [], resetQuiz: [],
+    };
+
+    const addActionRow = (action) => {
+      const row = document.createElement('div');
+      row.className = 'trg-action-row';
+      const sel = document.createElement('select');
+      for (const a of ACTIONS) {
+        const o = document.createElement('option');
+        o.value = o.textContent = a;
+        sel.appendChild(o);
+      }
+      if (action) sel.value = action.action;
+      row.appendChild(sel);
+
+      const fieldsHost = document.createElement('div');
+      row.appendChild(fieldsHost);
+
+      const buildFields = () => {
+        fieldsHost.innerHTML = '';
+        for (const f of FIELDS[sel.value] || []) {
+          let input;
+          if (f === 'slide') {
+            input = document.createElement('select');
+            for (const sl of this.engine.module.slides) {
+              const o = document.createElement('option');
+              o.value = o.textContent = sl.id;
+              input.appendChild(o);
+            }
+          } else if (f === 'layer') {
+            input = document.createElement('select');
+            for (const l of slide.layers || []) {
+              const o = document.createElement('option');
+              o.value = o.textContent = l.id;
+              input.appendChild(o);
+            }
+          } else if (f === 'target') {
+            input = document.createElement('select');
+            for (const id of this.triggerTargets(slide)) {
+              const o = document.createElement('option');
+              o.value = o.textContent = id;
+              input.appendChild(o);
+            }
+          } else {
+            input = document.createElement('input');
+            input.placeholder = f;
+          }
+          input.dataset.field = f;
+          if (action && action[f] !== undefined) input.value = action[f];
+          fieldsHost.appendChild(input);
+        }
+        // Optional single condition
+        const condIn = document.createElement('input');
+        condIn.placeholder = 'if: var op value (e.g. empathy >= 2)';
+        condIn.dataset.field = '_cond';
+        const c = action && action.if && action.if[0];
+        if (c) condIn.value = c.var + ' ' + (c.op || '==') + ' ' + c.value;
+        fieldsHost.appendChild(condIn);
+      };
+      sel.addEventListener('change', buildFields);
+      buildFields();
+
+      const rm = document.createElement('button');
+      rm.textContent = 'remove action';
+      rm.style.fontSize = '11px';
+      rm.addEventListener('click', () => row.remove());
+      row.appendChild(rm);
+      actionsHost.appendChild(row);
+    };
+
+    for (const a of existing?.do || []) addActionRow(a);
+    if (!existing) addActionRow(null);
+
+    const addBtn = document.createElement('button');
+    addBtn.textContent = '+ action';
+    addBtn.style.width = '100%';
+    addBtn.addEventListener('click', () => addActionRow(null));
+    ed.appendChild(addBtn);
+
+    const btns = document.createElement('div');
+    btns.className = 'trg-btns';
+    const save = document.createElement('button');
+    save.className = 'trg-save';
+    save.textContent = 'Save trigger';
+    save.addEventListener('click', () => {
+      const doList = [];
+      for (const row of actionsHost.querySelectorAll('.trg-action-row')) {
+        const a = { action: row.querySelector('select').value };
+        for (const input of row.querySelectorAll('[data-field]')) {
+          const f = input.dataset.field;
+          if (!input.value) continue;
+          if (f === '_cond') {
+            const m = /^\s*(\S+)\s*(==|!=|>=|<=|>|<)\s*(.+)$/.exec(input.value);
+            if (m) {
+              const raw = m[3].trim();
+              const num = Number(raw);
+              a.if = [{ var: m[1], op: m[2], value: Number.isNaN(num) ? raw : num }];
+            }
+          } else {
+            const num = Number(input.value);
+            a[f] = (f === 'value' && !Number.isNaN(num) && input.value.trim() !== '') ? num : input.value;
+          }
+        }
+        doList.push(a);
+      }
+      const trg = { on: evSel.value, do: doList };
+      if (evSel.value === 'afterDelay') trg.delay = parseFloat(delayIn.value) || 1;
+
+      this.pushUndo();
+      const triggers = [...(slide.triggers || [])];
+      if (index >= 0) triggers[index] = trg; else triggers.push(trg);
+      this.saveMod(slide.id, 'triggers', triggers);
+      ed.classList.add('hidden');
+      this.refreshTriggerPanel(slide);
+    });
+    const cancel = document.createElement('button');
+    cancel.textContent = 'Cancel';
+    cancel.addEventListener('click', () => ed.classList.add('hidden'));
+    btns.appendChild(save);
+    btns.appendChild(cancel);
+    ed.appendChild(btns);
+  }
 
   saveMod(slideId, prop, value) {
     if (!this.mods[slideId]) this.mods[slideId] = {};
