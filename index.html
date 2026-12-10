@@ -11,17 +11,21 @@
 <body>
 
   <!-- ── Player chrome: title, menu, progress, prev/next ─────────────────── -->
-  <div id="player-chrome" class="hidden">
-    <button id="chrome-menu-btn" title="Menu">☰</button>
+  <!-- Screen-reader announcements (feedback, captions toggle, drag-and-drop) -->
+  <div id="a11y-live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <div id="player-chrome" class="hidden" role="toolbar" aria-label="Course player">
+    <button id="chrome-menu-btn" title="Menu" aria-label="Course menu" aria-expanded="false" aria-controls="chrome-sidebar">☰</button>
     <span id="chrome-title"></span>
-    <div id="chrome-progress"><div id="chrome-progress-fill"></div></div>
-    <button id="chrome-prev" title="Back">‹</button>
-    <button id="chrome-next" title="Next">›</button>
+    <div id="chrome-progress" role="progressbar" aria-label="Course progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="chrome-progress-fill"></div></div>
+    <button id="chrome-cc" title="Captions" aria-label="Captions" aria-pressed="true">CC</button>
+    <button id="chrome-prev" title="Back" aria-label="Previous slide">‹</button>
+    <button id="chrome-next" title="Next" aria-label="Next slide">›</button>
   </div>
-  <nav id="chrome-sidebar"><ul id="chrome-menu-list"></ul></nav>
+  <nav id="chrome-sidebar" aria-label="Course menu"><ul id="chrome-menu-list"></ul></nav>
 
   <!-- ── Resume prompt ────────────────────────────────────────────────────── -->
-  <div id="resume-bar" class="hidden">
+  <div id="resume-bar" class="hidden" role="region" aria-label="Resume course">
     <span>Pick up where you left off?</span>
     <button id="resume-yes" class="btn-primary">Resume</button>
     <button id="resume-no">Start over</button>
@@ -34,7 +38,7 @@
         <img id="face-happy" src="" alt="">
         <div class="face-fallback face-happy-fb"></div>
       </div>
-      <div class="meter-track" id="meter-track">
+      <div class="meter-track" id="meter-track" role="img" aria-label="Relationship meter">
         <div class="meter-thumb" id="meter-thumb"></div>
       </div>
       <div class="meter-face" id="face-angry-wrap">
@@ -45,16 +49,18 @@
   </div>
 
   <!-- Stage wrapper: handles centering + margin under HUD -->
-  <div id="stage-wrap">
+  <main id="stage-wrap">
     <!-- Stage: always 1280×720, scaled via JS transform -->
     <div id="stage">
-      <div id="bg-layer"></div>
-      <div id="slide-overlay"></div>
+      <div id="bg-layer" aria-hidden="true"></div>
+      <div id="slide-overlay" aria-hidden="true"></div>
       <div id="slide-layer"></div>
-      <div id="transition-overlay"></div>
-      <div id="slide-indicator"></div>
+      <div id="transition-overlay" aria-hidden="true"></div>
+      <div id="slide-indicator" aria-hidden="true"></div>
+      <!-- Narration captions (slide.audio.captions) -->
+      <div id="caption-bar" class="hidden" aria-hidden="true"></div>
       <!-- Hotspot popup — shown when a hotspot is clicked in play mode -->
-      <div id="hotspot-popup" class="hidden">
+      <div id="hotspot-popup" class="hidden" role="dialog" aria-modal="true" aria-labelledby="hotspot-popup-heading">
         <div id="hotspot-popup-inner">
           <button id="hotspot-popup-close" aria-label="Close">&#10005;</button>
           <h3 id="hotspot-popup-heading"></h3>
@@ -62,7 +68,7 @@
         </div>
       </div>
     </div>
-  </div>
+  </main>
 
   <!-- Layout editor panel — shown only when URL includes ?layout -->
   <div id="layout-panel" class="hidden">

@@ -207,3 +207,31 @@ Excludes dev files (tests, packager, docs, dist itself).
 
 - `?slide=demo-quiz-1` — deep-link any slide (great for testing)
 - `?layout` — the layout editor (chrome hidden, triggers inert)
+
+## Accessibility (WCAG 2.1 AA)
+
+Built into the player (no authoring needed):
+
+- **Keyboard:** everything works without a mouse. Tab/Shift+Tab move between controls; Enter or Space activates; Space/→ advance to the next slide when no control is focused; Escape closes popups, modal layers and the menu.
+- **Screen readers:** each slide is a labelled region ("Meet Mr. James, slide 3 of 19") and focus moves to it on navigation; the page title updates per slide. Feedback, "try again" messages and drag-and-drop moves are announced through a live region. The player bar, progress bar, menu and relationship meter have labels.
+- **Hotspots and clickable elements** become real buttons (focusable, named, Enter/Space).
+- **Dialogs:** hotspot popups and `modal` layers trap the learner inside (background is `inert`), focus moves in, and Escape/close returns focus where it was.
+- **Quizzes:** options report selected state (`aria-pressed`); results are marked with ✓/✗ and spoken text, never color alone.
+- **Drag-and-drop:** keyboard alternative: focus an item, Enter to pick it up, focus a drop zone, Enter to place it. Press the picked item again to return it to the start; Escape cancels.
+- **Contrast:** text overlays on light boxes automatically switch to dark text. Focus is always shown with a high-contrast ring.
+- **Reduced motion:** honours the OS "reduce motion" setting (or `"reduceMotion": true` at module top level): animations become near-instant, no Ken Burns, typewriter text appears at once.
+- **Captions:** a CC button appears in the player bar when any narration has captions; the learner's choice is remembered.
+
+Authoring fields:
+
+| Field | Where | Purpose |
+|---|---|---|
+| `alt` | character (`characters.<name>.alt`), image overlay, image element, drag item, drop target | Text alternative. `""` = decorative. Characters fall back to `name` + emotion ("Clara, frustrated"). |
+| `characterAlt` | slide | Override the character's alt on one slide. |
+| `bgAlt` | slide | Describe a background that carries meaning. Without it the background is treated as decorative. `bgDecorative: true` silences the checker. |
+| `ariaLabel` | slide | Name the slide for screen readers (otherwise menuTitle / heading / title, or "Mr. James speaks", "Knowledge check"). |
+| `label` | hotspot, modal layer | Accessible name. |
+| `audio.captions` / `playAudio.captions` | slide audio, playAudio action | A string shown for the whole clip, or cues `[{ "start": 0, "end": 3.2, "text": "…" }]` in seconds. |
+| `meter.label` | module | Name of the score meter (default "Relationship"). |
+
+**Checker:** `node a11y-check.js` lints module.json for missing alt text, missing captions, unlabeled hotspots/drag items, low text contrast (where both colors are set) and timed auto-advance. Errors exit with code 1. Still do a keyboard-only and screen-reader pass (NVDA on Windows is free) before publishing.

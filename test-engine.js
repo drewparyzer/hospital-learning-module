@@ -107,5 +107,27 @@ check('grade: first wrong try not locked', r1.outOfTries === false && !e.quiz.an
 const r2 = e.applyGrade({ id: 'qa', attempts: 2, points: 10 }, true, { chosen: 'y' }, cardStub);
 check('grade: correct on retry records points', r2.correct && e.quiz.answers.qa.points === 10);
 
+// ── Accessibility helpers ────────────────────────────────────────────────────
+e.module.characters = { clara: { name: 'Clara', emotions: {} }, sam: { alt: 'Sam, the charge nurse', emotions: {} }, x: { emotions: {} } };
+check('a11y: character alt = name + emotion', e.characterAlt({ character: 'clara', emotion: 'frustrated' }) === 'Clara, frustrated');
+check('a11y: neutral emotion omitted', e.characterAlt({ character: 'clara', emotion: 'neutral' }) === 'Clara');
+check('a11y: explicit character alt wins', e.characterAlt({ character: 'sam' }) === 'Sam, the charge nurse');
+check('a11y: slide-level characterAlt overrides', e.characterAlt({ character: 'clara', characterAlt: '' }) === '');
+check('a11y: falls back to character key', e.characterAlt({ character: 'x' }) === 'x');
+check('a11y: slideName prefers menuTitle', e.slideName({ menuTitle: 'Meet %name%', heading: 'H' }) === 'Meet Rivera');
+let announceOk = true;
+try { e.announce('hello'); e.closeTopDialog(); e.resetDialogs(); } catch { announceOk = false; }
+check('a11y: announce/dialog helpers safe without DOM', announceOk);
+const attrs = {}; const handlers = {};
+const fakeEl = { tagName: 'DIV', setAttribute(k, v) { attrs[k] = v; }, addEventListener(t, f) { handlers[t] = f; } };
+let fired = 0;
+e.makeActivatable(fakeEl, 'Open chart', () => { fired++; });
+handlers.keydown({ key: 'Enter', preventDefault() {}, stopPropagation() {} });
+handlers.keydown({ key: ' ', preventDefault() {}, stopPropagation() {} });
+handlers.keydown({ key: 'a', preventDefault() {}, stopPropagation() {} });
+handlers.click({ stopPropagation() {} });
+check('a11y: activatable gets role/tabindex/label', attrs.role === 'button' && attrs.tabindex === '0' && attrs['aria-label'] === 'Open chart');
+check('a11y: Enter, Space and click activate (other keys do not)', fired === 3);
+
 console.log(results.join('\n'));
 if (results.some(r => r.startsWith('✗'))) process.exit(1);

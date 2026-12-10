@@ -20,6 +20,12 @@ class LearningEngine {
     this.quiz       = { answers: {}, attempts: {} }; // question results by slide id
     this.audioEl    = null;      // single narration/effect channel
     this.timers     = [];        // pending timeline triggers, cleared on nav
+
+    // ── Accessibility state ──────────────────────────────────────────────────
+    this.reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    this.captionsOn   = true;      // learner can toggle with the CC button
+    this.dialogStack  = [];        // open dialogs: { el, returnTo, close }
+    this.ddPicked     = null;      // drag item picked up with the keyboard
   }
 
   // ─── Init ──────────────────────────────────────────────────────────────────
@@ -48,19 +54,39 @@ class LearningEngine {
     window.addEventListener('resize', () => this.scaleStage());
     window.addEventListener('beforeunload', () => { this.persistProgress(); this.scorm?.finish(); });
 
+    // Accessibility: reduced motion makes every animation near-instant.
+    if (this.module.reduceMotion === true) this.reduceMotion = true;
+    if (this.reduceMotion) {
+      document.body.classList.add('reduce-motion');
+      gsap.globalTimeline?.timeScale(40);
+    }
+    try {
+      const cc = localStorage.getItem('hlm-captions');
+      if (cc !== null) this.captionsOn = cc === 'on';
+    } catch { /* private mode */ }
+
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') document.getElementById('hotspot-popup')?.classList.add('hidden');
+      if (e.key === 'Escape') {
+        if (this.ddPicked) { this.ddCancel?.(); return; }
+        if (this.closeTopDialog()) return;
+        if (document.getElementById('chrome-sidebar')?.classList.contains('open')) { this.setMenuOpen(false); return; }
+      }
       if (this.layoutMode) return;
-      if (e.key === 'ArrowRight' || e.key === ' ') {
-        e.preventDefault();
-        document.querySelector('.btn-primary.btn-continue:not([disabled])')?.click();
+      // Space/ArrowRight advance the slide, but never steal keys from a control
+      // the learner is using (a focused button, input, hotspot or drag item).
+      const t = e.target;
+      const onControl = t && t.closest && t.closest('button, input, textarea, select, a, [role="button"], [tabindex="0"]');
+      const typing = t && t.matches && t.matches('input, textarea, select');
+      if ((e.key === 'ArrowRight' && !typing) || (e.key === ' ' && !onControl)) {
+        const cont = document.querySelector('#slide-layer .btn-primary.btn-continue:not([disabled])');
+        if (cont && !this.dialogStack.length) { e.preventDefault(); cont.click(); }
       }
     });
 
     const popup = document.getElementById('hotspot-popup');
     if (popup) {
       popup.addEventListener('click', e => e.stopPropagation());
-      document.getElementById('hotspot-popup-close')?.addEventListener('click', () => popup.classList.add('hidden'));
+      document.getElementById('hotspot-popup-close')?.addEventListener('click', () => this.closeTopDialog());
     }
 
     if (this.layoutMode) {
@@ -114,10 +140,13 @@ class LearningEngine {
     if (!opts.skipHistory && this.current) this.history.push(this.current.id);
     this.current = slide;
 
-    // Leaving a slide cancels its pending timeline triggers + narration.
+    // Leaving a slide cancels its pending timeline triggers + narration,
+    // and closes any open dialog (popup or modal layer).
     this.timers.forEach(t => clearTimeout(t));
     this.timers = [];
     this.stopAudio();
+    this.resetDialogs();
+    this.ddPicked = null;
 
     this.visited.add(id);
     if (!this.layoutMode) {
@@ -176,6 +205,8 @@ class LearningEngine {
     const thumb = document.getElementById('meter-thumb');
     const track = document.getElementById('meter-track');
     if (!thumb || !track) return;
+    const meterName = this.module.meter?.label || 'Relationship';
+    track.setAttribute('aria-label', `${meterName} meter: ${this.score} out of 100`);
     // score 100 = happy = left end (0%),  score 0 = angry = right end (100%)
     const pct     = (100 - this.score) / 100;
     const maxLeft = track.offsetWidth - thumb.offsetWidth;
@@ -209,12 +240,23 @@ class LearningEngine {
       ov.style.opacity = slide.overlay ?? 0;
       gsap.killTweensOf(bg);
       gsap.set(bg, { scale: 1, x: 0, y: 0 });
-      if (slide.bgEffect === 'ken-burns') {
+      if (slide.bgEffect === 'ken-burns' && !this.reduceMotion) {
         gsap.to(bg, { scale: 1.1, x: '-2%', duration: 14, ease: 'none' });
+      }
+      // Background: described image (bgAlt) or decorative (hidden from screen readers).
+      if (slide.bgAlt) {
+        bg.setAttribute('role', 'img');
+        bg.setAttribute('aria-label', this.t(slide.bgAlt));
+        bg.removeAttribute('aria-hidden');
+      } else {
+        bg.removeAttribute('role');
+        bg.removeAttribute('aria-label');
+        bg.setAttribute('aria-hidden', 'true');
       }
       layer.innerHTML = '';
       this.renderContent(slide, layer);
       if (this.layoutMode && window._layout) window._layout.onSlideRendered(slide);
+      this.afterRender(slide);
     } else if (slide.keepLayer) {
       // Additive transition: keep persistent elements (character, static overlays),
       // surgically swap only what's new (bubble, card, overlays)
@@ -230,8 +272,11 @@ class LearningEngine {
       layer.querySelector('[data-editable="bubble"]')?.remove();
       layer.querySelector('[data-editable="card"]')?.remove();
       layer.querySelectorAll('.overlay-el').forEach(el => el.remove());
+      layer.querySelector('#slide-layers-host')?.remove();
+      layer.querySelectorAll('.hotspot-el').forEach(el => el.remove());
       this.renderContent(slide, layer);
       if (this.layoutMode && window._layout) window._layout.onSlideRendered(slide);
+      this.afterRender(slide);
     } else {
       // Same background — cross-fade content only, animate overlay if it changed
       const newOv = slide.overlay ?? 0;
@@ -246,6 +291,7 @@ class LearningEngine {
           layer.style.opacity = '';
           this.renderContent(slide, layer);
           if (this.layoutMode && window._layout) window._layout.onSlideRendered(slide);
+          this.afterRender(slide);
           gsap.from(layer, { opacity: 0, duration: 0.32 });
         }
       });
@@ -287,7 +333,7 @@ class LearningEngine {
 
     if (!this.layoutMode) {
       // Narration + timeline triggers fire when the slide's timeline starts.
-      if (slide.audio?.src && slide.audio.autoplay !== false) this.playAudio(slide.audio.src);
+      if (slide.audio?.src && slide.audio.autoplay !== false) this.playAudio(slide.audio.src, slide.audio.captions);
       this.fireTriggers(slide, 'timelineStart');
       for (const trg of slide.triggers || []) {
         if (trg.on === 'afterDelay') {
@@ -322,28 +368,33 @@ class LearningEngine {
       lbl.textContent = hs.label || hs.id;
       el.appendChild(lbl);
 
-      if (!this.layoutMode && (hs.popup || hs.onClick)) {
-        el.addEventListener('click', e => {
-          e.stopPropagation();
-          if (hs.popup) this.showHotspotPopup(hs);
+      const hasClickTrigger = (slide.triggers || []).some(t => t.on === `click:${hs.id}`);
+      if (!this.layoutMode && (hs.popup || hs.onClick || hasClickTrigger)) {
+        el.dataset.elId = hs.id;
+        this.makeActivatable(el, this.t(hs.label || hs.tooltip || hs.popup?.heading || 'More information'), () => {
+          if (hs.popup) this.showHotspotPopup(hs, el);
           if (hs.onClick) this.runActions(hs.onClick, slide);
           this.fireTriggers(slide, `click:${hs.id}`);
           this.applyState(slide.id, hs.id, 'visited');
         });
+        if (hs.popup) el.setAttribute('aria-haspopup', 'dialog');
+      } else {
+        el.setAttribute('aria-hidden', 'true');
       }
 
       layer.appendChild(el);
     }
   }
 
-  showHotspotPopup(hs) {
+  showHotspotPopup(hs, opener) {
     const popup = document.getElementById('hotspot-popup');
     if (!popup) return;
     const heading = document.getElementById('hotspot-popup-heading');
     const body    = document.getElementById('hotspot-popup-body');
-    if (heading) heading.textContent = hs.popup?.heading || '';
-    if (body)    body.textContent    = hs.popup?.body    || '';
+    if (heading) heading.textContent = this.t(hs.popup?.heading || '');
+    if (body)    body.textContent    = this.t(hs.popup?.body    || '');
     popup.classList.remove('hidden');
+    this.openDialog(popup, () => popup.classList.add('hidden'), opener);
   }
 
   renderOverlays(slide, layer) {
@@ -369,6 +420,14 @@ class LearningEngine {
       if (ov.pointer && ov.pointer !== 'none') el.classList.add(`overlay-pointer-${ov.pointer}`);
 
       if (ov.type === 'text') {
+        // Auto-contrast: default overlay text is white; on a light box that
+        // would be unreadable, so switch to dark text (explicit colors still win).
+        const darkText = this.needsDarkText(ov.bgColor);
+        const autoColor = target => {
+          if (!darkText) return;
+          target.style.color = '#1a1a2e';
+          target.style.textShadow = 'none';
+        };
         if (ov.blocks?.length) {
           el.classList.add('overlay-multiblock');
           for (const block of ov.blocks) {
@@ -378,17 +437,20 @@ class LearningEngine {
             blockEl.dataset.blockId   = block.id;
             blockEl.dataset.slide     = slide.id;
             this.setText(blockEl, block.text || '');
+            autoColor(blockEl);
             this.applyTextStyles(blockEl, slide, `_ov_${ov.id}|${block.id}`);
             el.appendChild(blockEl);
           }
         } else {
           el.classList.add(`text-style-${ov.style || 'body'}`);
           this.setText(el, ov.text || 'Text');
+          autoColor(el);
           this.applyTextStyles(el, slide, '_ov_' + ov.id);
         }
       } else if (ov.type === 'image') {
         const img = document.createElement('img');
         img.src = ov.src || '';
+        img.alt = this.t(ov.alt || '');   // empty alt = decorative
         img.style.width = '100%';
         img.style.height = 'auto';
         img.style.display = 'block';
@@ -481,7 +543,7 @@ class LearningEngine {
 
     const avatar = this.module.protagonist?.avatar;
     if (avatar) {
-      const img = this.el('img', 'protagonist-avatar');
+      const img = this.el('img', 'protagonist-avatar', { alt: '' });
       img.src = avatar;
       card.appendChild(img);
     }
@@ -564,9 +626,20 @@ class LearningEngine {
 
     const img = this.el('img', 'character-img');
     img.src = src;
+    img.alt = this.characterAlt(slide);
     wrap.appendChild(img);
     layer.appendChild(wrap);
     this.animateEnter(wrap, slide.characterEnter || 'slide-right', slide.charDelay);
+  }
+
+  /** Alt text for a character image: slide.characterAlt, else the character's
+   *  alt / name plus the emotion shown ("Ms. Rivera, frustrated"). */
+  characterAlt(slide) {
+    if (slide.characterAlt != null) return this.t(slide.characterAlt);
+    const c = (this.module.characters || {})[slide.character] || {};
+    const base = c.alt || c.name || slide.character || '';
+    const emo = slide.emotion && slide.emotion !== 'neutral' ? `, ${slide.emotion}` : '';
+    return base + emo;
   }
 
   resolveCharacter(name, emotion) {
@@ -632,7 +705,9 @@ class LearningEngine {
         break;
       case 'typewriter':
         el.classList.add(`text-style-${def.style || 'chat'}`);
-        el.innerHTML = `<span class="tw-text"></span><span class="cursor">|</span>`;
+        // Screen readers get the whole line at once, not letter by letter.
+        el.innerHTML = `<span class="sr-only"></span><span class="tw-text" aria-hidden="true"></span><span class="cursor" aria-hidden="true">|</span>`;
+        el.querySelector('.sr-only').textContent = def.content || '';
         break;
       case 'image': {
         const img = document.createElement('img');
@@ -687,6 +762,11 @@ class LearningEngine {
     const span   = el.querySelector('.tw-text');
     const cursor = el.querySelector('.cursor');
     const text   = def.content || '';
+    if (this.reduceMotion) {
+      span.textContent = text;
+      if (cursor) cursor.style.opacity = 0;
+      return;
+    }
     let i = 0;
     const tick = setInterval(() => {
       if (i < text.length) {
@@ -785,7 +865,7 @@ class LearningEngine {
         case 'showLayer':  this.showLayer(slide, a.layer); break;
         case 'hideLayer':  this.hideLayer(a.layer); break;
         case 'setState':   this.applyState(slide.id, a.target, a.state); break;
-        case 'playAudio':  this.playAudio(a.src); break;
+        case 'playAudio':  this.playAudio(a.src, a.captions); break;
         case 'stopAudio':  this.stopAudio(); break;
         case 'resetQuiz':  this.quiz = { answers: {}, attempts: {} }; break;
         case 'complete':   this.scorm?.setStatus(a.status || 'completed'); this.persistProgress(); break;
@@ -831,18 +911,37 @@ class LearningEngine {
       this.animateEl(el, elDef);
     }
     if (def.closeButton !== false && def.modal) {
-      const x = this.el('button', 'layer-close');
+      const x = this.el('button', 'layer-close', { 'aria-label': 'Close' });
       x.textContent = '✕';
       x.addEventListener('click', () => this.hideLayer(layerId));
       content.appendChild(x);
     }
     host.appendChild(wrap);
     this.animateEnter(wrap, def.enter || 'fade');
-    if (!this.layoutMode) this.fireTriggers(slide, `layerShow:${layerId}`);
+    if (!this.layoutMode) {
+      const label = this.t(def.label || ({ correct: 'Correct', incorrect: 'Incorrect', tryAgain: 'Try again' })[layerId] || layerId);
+      if (def.modal) {
+        // Modal layer = dialog: focus moves in, background goes inert, Escape closes.
+        wrap.setAttribute('role', 'dialog');
+        wrap.setAttribute('aria-modal', 'true');
+        wrap.setAttribute('aria-label', label);
+        this.openDialog(wrap, () => this.hideLayer(layerId, true));
+      } else {
+        // Non-modal layer (e.g. feedback): announce its text.
+        this.announce(`${label}. ${content.textContent.replace('✕', '').trim()}`);
+      }
+      this.fireTriggers(slide, `layerShow:${layerId}`);
+    }
   }
 
-  hideLayer(layerId) {
-    document.querySelectorAll(`[data-layer-id="${CSS.escape(layerId)}"]`).forEach(el => el.remove());
+  hideLayer(layerId, fromDialog) {
+    document.querySelectorAll(`[data-layer-id="${CSS.escape(layerId)}"]`).forEach(el => {
+      if (!fromDialog) {
+        const d = this.dialogStack.find(x => x.el === el);
+        if (d) { this.closeDialog(d); return; }
+      }
+      el.remove();
+    });
     if (!document.querySelector('.slide-layer-el')) {
       document.getElementById('slide-layer')?.classList.remove('base-hidden');
     }
@@ -870,8 +969,8 @@ class LearningEngine {
     const hasClick = (slide.triggers || []).some(t => t.on === `click:${def.id}`) || def.onClick;
     if (hasClick && !this.layoutMode) {
       el.classList.add('has-trigger');
-      el.addEventListener('click', e => {
-        e.stopPropagation();
+      const label = def.label || def.alt || (el.textContent || '').trim() || def.id;
+      this.makeActivatable(el, this.t(label), () => {
         if (def.autoVisited !== false) this.applyState(slide.id, def.id, 'visited');
         if (def.onClick) this.runActions(def.onClick, slide);
         this.fireTriggers(slide, `click:${def.id}`);
@@ -886,18 +985,24 @@ class LearningEngine {
     const card = this.el('div', 'question-card', { 'data-editable': 'card', 'data-slide': slide.id });
     if (slide._cardPos) this.applyPos(card, slide._cardPos, true);
 
-    const q = this.el('p', 'question-text', { 'data-editable-text': 'question', 'data-slide': slide.id });
+    const qId = `q-${slide.id}`;
+    const q = this.el('p', 'question-text', { 'data-editable-text': 'question', 'data-slide': slide.id, id: qId });
     this.setText(q, slide.question || '');
     this.applyTextStyles(q, slide, 'question');
     card.appendChild(q);
 
     const multi = slide.mode === 'multiple';
+    if (slide.mode !== 'text') {
+      const hint = this.el('p', 'sr-only', { id: `${qId}-hint` });
+      hint.textContent = multi ? 'Select all that apply, then choose Submit.' : 'Select one answer, then choose Submit.';
+      card.appendChild(hint);
+    }
     const chosen = new Set(this.quiz.answers[slide.id]?.chosen || []);
     const already = this.quiz.answers[slide.id]?.submitted;
 
     // Text-entry mode: a typed answer instead of options.
     if (slide.mode === 'text') {
-      const input = this.el('input', 'q-input');
+      const input = this.el('input', 'q-input', { 'aria-labelledby': qId });
       input.type = 'text';
       input.placeholder = slide.placeholder || 'Type your answer\u2026';
       if (already) { input.value = this.quiz.answers[slide.id]?.chosen || ''; input.disabled = true; }
@@ -921,10 +1026,13 @@ class LearningEngine {
       return;
     }
 
-    const list = this.el('div', 'question-options');
+    const list = this.el('div', 'question-options', {
+      role: 'group', 'aria-labelledby': qId, 'aria-describedby': `${qId}-hint`,
+    });
     (slide.options || []).forEach((opt, i) => {
       const btn = this.el('button', 'option-btn', { 'data-editable-text': `options.${i}.label`, 'data-slide': slide.id });
       this.setText(btn, opt.label);
+      btn.setAttribute('aria-pressed', chosen.has(i) ? 'true' : 'false');
       if (chosen.has(i)) btn.classList.add('selected');
       if (already) btn.disabled = true;
       btn.addEventListener('click', () => {
@@ -933,10 +1041,14 @@ class LearningEngine {
           btn.classList.toggle('selected');
           chosen.has(i) ? chosen.delete(i) : chosen.add(i);
         } else {
-          list.querySelectorAll('.option-btn').forEach(b => b.classList.remove('selected'));
+          list.querySelectorAll('.option-btn').forEach(b => {
+            b.classList.remove('selected');
+            b.setAttribute('aria-pressed', 'false');
+          });
           btn.classList.add('selected');
           chosen.clear(); chosen.add(i);
         }
+        btn.setAttribute('aria-pressed', btn.classList.contains('selected') ? 'true' : 'false');
       });
       list.appendChild(btn);
     });
@@ -946,7 +1058,8 @@ class LearningEngine {
     submit.textContent = slide.submitLabel || 'Submit';
     if (already) submit.disabled = true;
     submit.addEventListener('click', () => {
-      if (this.layoutMode || !chosen.size) return;
+      if (this.layoutMode) return;
+      if (!chosen.size) { this.announce('Choose an answer first.'); return; }
       this.gradeQuestion(slide, [...chosen], card);
     });
     card.appendChild(submit);
@@ -959,9 +1072,16 @@ class LearningEngine {
     const correctSet = new Set(slide.correct || []);
     const correct = chosen.length === correctSet.size && chosen.every(i => correctSet.has(i));
     this.applyGrade(slide, correct, { chosen }, card, () => {
+      // Not by color alone: a visible ✓/✗ (CSS) plus words for screen readers.
       card.querySelectorAll('.option-btn').forEach((b, i) => {
-        if (correctSet.has(i)) b.classList.add('reveal-correct');
-        else if (chosen.includes(i)) b.classList.add('reveal-incorrect');
+        let note = '';
+        if (correctSet.has(i)) { b.classList.add('reveal-correct'); note = chosen.includes(i) ? ' (correct, your answer)' : ' (correct answer)'; }
+        else if (chosen.includes(i)) { b.classList.add('reveal-incorrect'); note = ' (incorrect, your answer)'; }
+        if (note && b.appendChild) {
+          const s = this.el('span', 'sr-only');
+          s.textContent = note;
+          b.appendChild(s);
+        }
       });
     });
   }
@@ -986,12 +1106,16 @@ class LearningEngine {
 
     const layerId = correct ? 'correct' : outOfTries ? 'incorrect' : 'tryAgain';
     if (this.layerDef(this.current, layerId)) {
-      this.showLayer(this.current, layerId);
+      this.showLayer(this.current, layerId);   // the layer announces itself
     } else if (!correct && !outOfTries) {
-      // No authored try-again layer: quick shake as default feedback.
+      // No authored try-again layer: quick shake as default feedback,
+      // plus a spoken/visible-to-AT message (motion alone isn't enough).
       gsap.fromTo(card, { x: -8 }, { x: 0, duration: 0.4, ease: 'elastic.out(1, 0.35)' });
-    } else if (slide.next) {
-      this.goTo(slide.next);
+      const left = maxAttempts - attempts;
+      this.announce(`Not quite. Try again. ${left} ${left === 1 ? 'try' : 'tries'} left.`);
+    } else {
+      this.announce(correct ? 'Correct.' : 'Incorrect.');
+      if (slide.next) this.goTo(slide.next);
     }
     if (!this.layoutMode) this.fireTriggers(slide, correct ? 'correct' : 'incorrect');
     return { correct, outOfTries };
@@ -1037,6 +1161,18 @@ class LearningEngine {
       layer.appendChild(el);
       targetEls[t.id] = el;
     }
+    const targetLabel = id => {
+      const t = (slide.targets || []).find(x => x.id === id);
+      return this.t(t?.label || t?.alt || id);
+    };
+    const itemLabel = it => this.t(it.label || it.alt || it.id);
+    const refreshTargets = () => {
+      for (const [tid, tel] of Object.entries(targetEls)) {
+        const n = Object.values(placements).filter(v => v === tid).length;
+        tel.classList.toggle('has-item', n > 0);
+        if (!this.layoutMode) tel.setAttribute('aria-label', `Drop zone: ${targetLabel(tid)}${n ? `, ${n} item${n > 1 ? 's' : ''}` : ', empty'}`);
+      }
+    };
 
     const stage = document.getElementById('stage');
     const toPct = (clientX, clientY) => {
@@ -1055,12 +1191,62 @@ class LearningEngine {
       itemEl.style.top  = 'calc(' + t.y + ' + 10px)';
     };
 
+    const itemEls = {};
+    const describeItem = (it, el) => {
+      const where = placements[it.id] ? `placed on ${targetLabel(placements[it.id])}` : 'not placed';
+      el.setAttribute('aria-label', `${itemLabel(it)}, ${where}`);
+    };
+    // Keyboard drag-and-drop: Enter/Space picks an item up, then Enter/Space on a
+    // drop zone places it. Picking up a placed item and pressing it again
+    // returns it to its start. Escape cancels.
+    const dropOn = (it, targetId) => {
+      const el = itemEls[it.id];
+      if (targetId) {
+        placements[it.id] = targetId;
+        snapInto(el, targetId);
+      } else {
+        delete placements[it.id];
+        el.style.left = it.x; el.style.top = it.y;
+      }
+      refreshTargets();
+      describeItem(it, el);
+    };
+    const setPicked = it => {
+      Object.values(itemEls).forEach(x => { x.classList.remove('kb-picked'); x.setAttribute('aria-pressed', 'false'); });
+      this.ddPicked = it ? { slideId: slide.id, item: it } : null;
+      layer.classList.toggle('dd-picking', !!it);
+      if (it) {
+        itemEls[it.id].classList.add('kb-picked');
+        itemEls[it.id].setAttribute('aria-pressed', 'true');
+      }
+    };
+    this.ddCancel = () => {
+      if (!this.ddPicked) return;
+      const it = this.ddPicked.item;
+      setPicked(null);
+      this.announce(`Cancelled. ${itemLabel(it)} not moved.`);
+      itemEls[it.id]?.focus();
+    };
+    if (!already && !this.layoutMode) {
+      for (const [tid, tel] of Object.entries(targetEls)) {
+        this.makeActivatable(tel, `Drop zone: ${targetLabel(tid)}`, () => {
+          const p = this.ddPicked;
+          if (!p || p.slideId !== slide.id) { this.announce('Pick up an item first: focus an item and press Enter.'); return; }
+          dropOn(p.item, tid);
+          setPicked(null);
+          this.announce(`${itemLabel(p.item)} placed on ${targetLabel(tid)}.`);
+          itemEls[p.item.id]?.focus();
+        });
+      }
+    }
+
     for (const it of slide.items || []) {
       const el = this.el('div', 'drag-item', { 'data-item-id': it.id });
+      itemEls[it.id] = el;
       el.style.left = it.x; el.style.top = it.y;
       if (it.w) el.style.width = it.w;
       if (it.src) {
-        const img = this.el('img'); img.src = it.src; el.appendChild(img);
+        const img = this.el('img', '', { alt: it.label ? '' : this.t(it.alt || '') }); img.src = it.src; el.appendChild(img);
       }
       if (it.label) {
         const lbl = this.el('span');
@@ -1070,6 +1256,21 @@ class LearningEngine {
       layer.appendChild(el);
       if (placements[it.id]) snapInto(el, placements[it.id]);
       if (already || this.layoutMode) continue;
+
+      this.makeActivatable(el, itemLabel(it), () => {
+        const p = this.ddPicked;
+        if (p && p.item.id === it.id) {
+          // Second press on the picked item: send it back to its start.
+          setPicked(null);
+          if (placements[it.id]) { dropOn(it, null); this.announce(`${itemLabel(it)} returned to the start.`); }
+          else this.announce(`${itemLabel(it)} put down.`);
+          return;
+        }
+        setPicked(it);
+        this.announce(`Picked up ${itemLabel(it)}. Tab to a drop zone and press Enter. Press Escape to cancel.`);
+      }, { pointerClick: false });
+      el.setAttribute('aria-pressed', 'false');
+      describeItem(it, el);
 
       el.addEventListener('pointerdown', down => {
         down.preventDefault();
@@ -1090,18 +1291,18 @@ class LearningEngine {
             const tw = parseFloat(t.w || '20'), th = parseFloat(t.h || '18');
             return pnt.x >= tx && pnt.x <= tx + tw && pnt.y >= ty && pnt.y <= ty + th;
           });
-          if (hit) {
-            placements[it.id] = hit.id;
-            snapInto(el, hit.id);
-            if (targetEls[hit.id]) targetEls[hit.id].classList.add('has-item');
-          } else {
-            delete placements[it.id];
-            el.style.left = it.x; el.style.top = it.y;
-          }
+          dropOn(it, hit ? hit.id : null);
         };
         el.addEventListener('pointermove', move);
         el.addEventListener('pointerup', up);
       });
+    }
+
+    refreshTargets();
+    if (!already && !this.layoutMode) {
+      const help = this.el('p', 'sr-only');
+      help.textContent = 'Drag each item onto its drop zone. Keyboard: focus an item, press Enter to pick it up, then focus a drop zone and press Enter to place it.';
+      layer.insertBefore(help, layer.firstChild);
     }
 
     const bar = this.el('div', 'dd-submit-bar');
@@ -1115,8 +1316,12 @@ class LearningEngine {
         for (const it of slide.items || []) {
           const el2 = layer.querySelector('[data-item-id="' + CSS.escape(it.id) + '"]');
           if (el2) {
-            el2.classList.add(placements[it.id] === it.target ? 'reveal-correct' : 'reveal-incorrect');
+            const ok = placements[it.id] === it.target;
+            el2.classList.add(ok ? 'reveal-correct' : 'reveal-incorrect');
             el2.classList.add('locked');
+            el2.removeAttribute('role');
+            el2.setAttribute('tabindex', '-1');
+            el2.setAttribute('aria-label', `${itemLabel(it)}: ${ok ? 'correct' : `incorrect, belongs on ${targetLabel(it.target)}`}`);
           }
         }
       });
@@ -1198,9 +1403,26 @@ class LearningEngine {
     chrome.classList.remove('hidden');
 
     document.getElementById('chrome-title').textContent = this.module.title || '';
-    document.getElementById('chrome-menu-btn')?.addEventListener('click', () => {
-      document.getElementById('chrome-sidebar')?.classList.toggle('open');
-    });
+    const sidebar = document.getElementById('chrome-sidebar');
+    const menuBtn = document.getElementById('chrome-menu-btn');
+    sidebar?.setAttribute('inert', '');   // closed menu is out of the tab order
+    menuBtn?.addEventListener('click', () => this.setMenuOpen(!sidebar?.classList.contains('open')));
+
+    // Captions toggle (only shown when some slide has captions).
+    const ccBtn = document.getElementById('chrome-cc');
+    const anyCaptions = this.module.slides.some(s => s.audio?.captions)
+      || JSON.stringify(this.module.slides).includes('"captions"');
+    if (ccBtn) {
+      if (!anyCaptions) ccBtn.classList.add('hidden');
+      ccBtn.setAttribute('aria-pressed', this.captionsOn ? 'true' : 'false');
+      ccBtn.addEventListener('click', () => {
+        this.captionsOn = !this.captionsOn;
+        ccBtn.setAttribute('aria-pressed', this.captionsOn ? 'true' : 'false');
+        try { localStorage.setItem('hlm-captions', this.captionsOn ? 'on' : 'off'); } catch { /* ignore */ }
+        document.getElementById('caption-bar')?.classList.toggle('captions-off', !this.captionsOn);
+        this.announce(this.captionsOn ? 'Captions on.' : 'Captions off.');
+      });
+    }
     document.getElementById('chrome-prev')?.addEventListener('click', () => this.goBack());
     document.getElementById('chrome-next')?.addEventListener('click', () => {
       // "Next" follows the slide's own primary path when it has one.
@@ -1230,8 +1452,8 @@ class LearningEngine {
       btn.textContent = s.menuTitle || s.id;
       btn.dataset.slideId = s.id;
       btn.addEventListener('click', () => {
+        this.setMenuOpen(false, true);
         this.goTo(s.id);
-        document.getElementById('chrome-sidebar')?.classList.remove('open');
       });
       li.appendChild(btn);
       list.appendChild(li);
@@ -1241,12 +1463,18 @@ class LearningEngine {
   updateChrome() {
     const bar = document.getElementById('chrome-progress-fill');
     if (bar) {
-      const pct = Math.round((this.visited.size / this.module.slides.length) * 100);
-      bar.style.width = `${Math.min(100, pct)}%`;
+      const pct = Math.min(100, Math.round((this.visited.size / this.module.slides.length) * 100));
+      bar.style.width = `${pct}%`;
+      const track = document.getElementById('chrome-progress');
+      track?.setAttribute('aria-valuenow', String(pct));
+      track?.setAttribute('aria-valuetext', `${pct}% complete`);
     }
     document.querySelectorAll('#chrome-menu-list button').forEach(btn => {
+      const isCurrent = btn.dataset.slideId === this.current?.id;
       btn.classList.toggle('visited', this.visited.has(btn.dataset.slideId));
-      btn.classList.toggle('current', btn.dataset.slideId === this.current?.id);
+      btn.classList.toggle('current', isCurrent);
+      if (isCurrent) btn.setAttribute('aria-current', 'step'); else btn.removeAttribute('aria-current');
+      btn.setAttribute('aria-label', btn.textContent + (this.visited.has(btn.dataset.slideId) ? ' (visited)' : ''));
     });
     const prev = document.getElementById('chrome-prev');
     if (prev) prev.disabled = this.history.length === 0;
@@ -1308,15 +1536,209 @@ class LearningEngine {
 
   // ─── Audio ─────────────────────────────────────────────────────────────────
 
-  playAudio(src) {
+  /** Play narration. `captions` is a string (shown for the whole clip) or an
+   *  array of cues [{ start, end, text }] in seconds. */
+  playAudio(src, captions) {
     if (!src) return;
     this.stopAudio();
     this.audioEl = new Audio(src);
+    this.showCaptions(this.audioEl, captions);
     this.audioEl.play().catch(() => { /* autoplay blocked until first gesture */ });
   }
 
   stopAudio() {
     if (this.audioEl) { this.audioEl.pause(); this.audioEl = null; }
+    const bar = document.getElementById('caption-bar');
+    if (bar) { bar.textContent = ''; bar.classList.add('hidden'); }
+  }
+
+  showCaptions(audio, captions) {
+    const bar = document.getElementById('caption-bar');
+    if (!bar || !captions) return;
+    bar.classList.toggle('captions-off', !this.captionsOn);
+    const show = text => {
+      bar.textContent = text ? this.t(text) : '';
+      bar.classList.toggle('hidden', !text);
+    };
+    if (typeof captions === 'string') { show(captions); return; }
+    if (!Array.isArray(captions) || !audio.addEventListener) return;
+    let last = null;
+    audio.addEventListener('timeupdate', () => {
+      const now = audio.currentTime;
+      const cue = captions.find(c => now >= (c.start ?? 0) && now < (c.end ?? Infinity)) || null;
+      if (cue !== last) { last = cue; show(cue?.text || ''); }
+    });
+    audio.addEventListener('ended', () => show(''));
+  }
+
+  // ─── Accessibility helpers ─────────────────────────────────────────────────
+
+  /** True when white text on `bg` would fail WCAG AA (4.5:1) and dark text
+   *  reads better. Handles #rgb, #rrggbb and rgb()/rgba() (alpha ≥ 0.6). */
+  needsDarkText(bg) {
+    if (!bg || bg === 'none' || bg === 'transparent') return false;
+    let r, g, b, a = 1;
+    const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(bg).trim());
+    const rgb = /^rgba?\(([^)]+)\)$/i.exec(String(bg).trim());
+    if (hex) {
+      let h = hex[1];
+      if (h.length === 3) h = h.split('').map(x => x + x).join('');
+      [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
+    } else if (rgb) {
+      [r, g, b, a = 1] = rgb[1].split(',').map(s => parseFloat(s));
+    } else return false;
+    if (a < 0.6) return false;
+    const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+    const L = 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    const vsWhite = 1.05 / (L + 0.05);
+    const vsDark  = (L + 0.05) / (0.0113 + 0.05);   // #1a1a2e ≈ L 0.0113
+    return vsWhite < 4.5 && vsDark > vsWhite;
+  }
+
+  /** Make a non-button element work like a button: focusable, named, and
+   *  activated by click, Enter or Space. opts.pointerClick=false → keyboard only
+   *  (used for drag items, where mouse users drag instead). */
+  makeActivatable(el, label, handler, opts = {}) {
+    if (!el.setAttribute) return;
+    const isNative = el.tagName === 'BUTTON';
+    if (!isNative) {
+      el.setAttribute('role', 'button');
+      el.setAttribute('tabindex', '0');
+    }
+    if (label) el.setAttribute('aria-label', label);
+    if (opts.pointerClick !== false) {
+      el.addEventListener('click', e => { e.stopPropagation(); handler(e); });
+    }
+    if (!isNative || opts.pointerClick === false) {
+      el.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          e.stopPropagation();
+          handler(e);
+        }
+      });
+    }
+  }
+
+  /** Speak a short message through the polite live region. */
+  announce(msg) {
+    const live = document.getElementById('a11y-live');
+    if (!live || !msg) return;
+    live.textContent = '';
+    setTimeout(() => { live.textContent = msg; }, 60);
+  }
+
+  /** Human name for a slide (menu title, heading, title, or position). */
+  slideName(slide) {
+    const raw = slide.ariaLabel || slide.menuTitle || slide.card?.title || slide.heading || '';
+    if (raw) return this.t(raw);
+    const who = (this.module.characters || {})[slide.character];
+    if (slide.type === 'dialogue' && slide.character) return `${who?.name || slide.character} speaks`;
+    if (slide.type === 'choice') return 'Your choice';
+    if (['question', 'dragdrop'].includes(slide.type)) return 'Knowledge check';
+    if (slide.type === 'results') return 'Results';
+    return '';
+  }
+
+  /** After each slide renders: label the slide region, update the page title,
+   *  and move focus to the new content so screen-reader and keyboard users
+   *  start at the top of the slide. */
+  afterRender(slide) {
+    if (this.layoutMode) return;
+    const layer = document.getElementById('slide-layer');
+    if (!layer || !layer.setAttribute) return;
+    const idx   = this.module.slides.findIndex(s => s.id === slide.id) + 1;
+    const total = this.module.slides.length;
+    const name  = this.slideName(slide);
+    layer.setAttribute('role', 'region');
+    layer.setAttribute('aria-roledescription', 'slide');
+    layer.setAttribute('aria-label', `${name ? name + ', ' : ''}slide ${idx} of ${total}`);
+    layer.setAttribute('tabindex', '-1');
+    document.title = name ? `${name} – ${this.module.title || ''}` : (this.module.title || document.title);
+
+    const resume = document.getElementById('resume-bar');
+    if (resume && !resume.classList.contains('hidden')) {
+      document.getElementById('resume-yes')?.focus();
+      return;
+    }
+    // Don't yank focus on the very first slide unless the learner has interacted.
+    if (!this._hasNavigated) { this._hasNavigated = true; return; }
+    layer.focus({ preventScroll: true });
+  }
+
+  /** Mark everything outside `keep` inert (unclickable, unfocusable, hidden
+   *  from screen readers) while a dialog is open. */
+  setBackgroundInert(on, keep) {
+    const targets = [
+      document.getElementById('player-chrome'),
+      document.getElementById('hud'),
+      ...[...(document.getElementById('slide-layer')?.children || [])]
+        .filter(c => c.id !== 'slide-layers-host'),
+      ...[...(document.getElementById('slide-layers-host')?.children || [])],
+      document.getElementById('hotspot-popup'),
+    ].filter(Boolean);
+    for (const t of targets) {
+      if (on && t !== keep && !t.contains(keep)) t.setAttribute('inert', '');
+      else if (!on) t.removeAttribute('inert');
+    }
+  }
+
+  /** Register an open dialog: focus moves in, background becomes inert,
+   *  Escape (or close) returns focus where it was. */
+  openDialog(el, close, opener) {
+    if (this.layoutMode || !el.setAttribute) return;
+    const d = { el, close, returnTo: opener || document.activeElement };
+    this.dialogStack.push(d);
+    this.setBackgroundInert(false);
+    this.setBackgroundInert(true, el);
+    const focusable = el.querySelector('button, [href], input, select, textarea, [tabindex="0"]');
+    if (focusable) focusable.focus();
+    else { el.setAttribute('tabindex', '-1'); el.focus(); }
+  }
+
+  closeDialog(d) {
+    this.dialogStack = this.dialogStack.filter(x => x !== d);
+    d.close();
+    this.setBackgroundInert(false);
+    const top = this.dialogStack[this.dialogStack.length - 1];
+    if (top) this.setBackgroundInert(true, top.el);
+    if (d.returnTo && document.contains(d.returnTo)) d.returnTo.focus();
+  }
+
+  /** Close the top-most dialog. Returns true if one was closed. */
+  closeTopDialog() {
+    const d = this.dialogStack[this.dialogStack.length - 1];
+    if (!d) {
+      // Popup opened outside the stack (e.g. layout mode) — just hide it.
+      const popup = document.getElementById('hotspot-popup');
+      if (popup && !popup.classList.contains('hidden')) { popup.classList.add('hidden'); return true; }
+      return false;
+    }
+    this.closeDialog(d);
+    return true;
+  }
+
+  /** Navigation: drop all dialogs without restoring focus. */
+  resetDialogs() {
+    if (!this.dialogStack.length) return;
+    for (const d of this.dialogStack) { try { d.close(); } catch { /* element gone */ } }
+    this.dialogStack = [];
+    this.setBackgroundInert(false);
+  }
+
+  setMenuOpen(open, skipFocus) {
+    const sidebar = document.getElementById('chrome-sidebar');
+    const btn = document.getElementById('chrome-menu-btn');
+    if (!sidebar) return;
+    sidebar.classList.toggle('open', open);
+    btn?.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) {
+      sidebar.removeAttribute('inert');
+      sidebar.querySelector('button.current, button')?.focus();
+    } else {
+      sidebar.setAttribute('inert', '');
+      if (!skipFocus) btn?.focus();
+    }
   }
 
   // ─── Helpers ───────────────────────────────────────────────────────────────
