@@ -1773,3 +1773,41 @@ body:not(.layout-mode) .hotspot-el:focus-visible .hotspot-tooltip { opacity: 1; 
 body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after {
   transition-duration: 0.01ms !important; animation-duration: 0.01ms !important;
 }
+
+/* ── Layout editor: ▶ Play from here ───────────────────────────────────── */
+.lp-header { gap: 6px; }
+.lp-header .lp-slide-id-input { flex: 1; min-width: 0; }
+#lp-play-btn {
+  padding: 3px 8px !important; width: auto !important; font-size: 10px !important;
+  background: rgba(88,190,130,0.18) !important; color: #8fe0b0 !important;
+  border: 1px solid rgba(88,190,130,0.45) !important; border-radius: 5px !important;
+  cursor: pointer; white-space: nowrap; flex: none;
+}
+#lp-play-btn:hover { background: rgba(88,190,130,0.32) !important; }
+#lp-flow-btn { flex: none; white-space: nowrap; }
+
+/* ── Preview mode bar (▶ Play from the editor) ─────────────────────────── */
+#preview-bar {
+  position: fixed; right: 16px; bottom: 16px; z-index: 1000;
+  display: flex; align-items: center; gap: 8px; padding: 7px 8px 7px 12px;
+  background: rgba(16, 20, 28, 0.94); border: 1px solid rgba(88,190,130,0.5);
+  border-radius: 10px; box-shadow: 0 8px 26px rgba(0,0,0,0.45);
+  font-family: 'Segoe UI', sans-serif; font-size: 13px; color: #e8e6df;
+}
+#preview-bar .preview-tag {
+  font-size: 10px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+  color: #8fe0b0; margin-right: 2px;
+}
+#preview-bar button {
+  cursor: pointer; border-radius: 6px; padding: 6px 11px; font-size: 13px;
+  border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.08); color: #e8e6df;
+}
+#preview-bar .preview-stop { background: #b3452f; border-color: #d0644d; color: #fff; font-weight: 600; }
+#preview-bar button:hover { filter: brightness(1.15); }
+
+/* ── Lingo app screen text (typewriter inside the phone's text box) ───────── */
+.text-style-lingo {
+  background: transparent; color: #17306b; font-family: var(--font-body);
+  font-size: 1.05rem; line-height: 1.45; font-weight: 600; padding: 4px 6px;
+}
+.text-style-lingo .cursor { color: #2f6fe0; }

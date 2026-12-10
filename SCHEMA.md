@@ -85,6 +85,8 @@ color, branches accordingly, and reports score + passed/failed to the LMS.
 }
 ```
 
+Leave `answers` empty for an **open response**: anything typed is accepted (stored via `saveTo`), announced as "Response saved."
+
 ### `dragdrop`
 
 ```jsonc
@@ -207,6 +209,8 @@ Excludes dev files (tests, packager, docs, dist itself).
 
 - `?slide=demo-quiz-1` — deep-link any slide (great for testing)
 - `?layout` — the layout editor (chrome hidden, triggers inert)
+- `?module=demo` — play `demo-module.json` (the original feature showcase) instead of `module.json`
+- Editor **▶ Play**: previews from the current slide with unexported edits (`?preview=1`); Esc or ■ Stop returns to the editor
 
 ## Accessibility (WCAG 2.1 AA)
 

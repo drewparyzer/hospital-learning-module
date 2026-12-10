@@ -1,0 +1,547 @@
+{
+  "title": "A Shift in Understanding",
+  "startSlide": "intro",
+  "protagonist": {
+    "name": "You",
+    "avatar": ""
+  },
+  "characters": {
+    "clara": {
+      "name": "Clara",
+      "emotions": {
+        "waving": "images/clara-waving.png",
+        "neutral": "images/Clara Standing.png",
+        "happy": "images/Clara Standing.png"
+      }
+    },
+    "mr-james": {
+      "name": "Mr. James",
+      "emotions": {
+        "furious": "images/char-james-furious.png",
+        "angry": "images/char-james-angry.png",
+        "neutral": "images/char-james-neutral.png",
+        "calm": "images/char-james-calm.png"
+      }
+    },
+    "nurse-rivera": {
+      "name": "Nurse Rivera",
+      "emotions": {
+        "frustrated": "images/char-rivera-frustrated.png",
+        "neutral": "images/char-rivera-neutral.png"
+      }
+    }
+  },
+  "meter": {
+    "happyFace": "",
+    "angryFace": ""
+  },
+  "slides": [
+    {
+      "id": "intro",
+      "type": "title",
+      "bg": "images/bg-reception.png",
+      "overlay": 0.45,
+      "card": {
+        "title": "A Shift in Understanding",
+        "subtitle": "A communication training module for healthcare professionals",
+        "cta": "Begin"
+      },
+      "next": "intro-desc"
+    },
+    {
+      "id": "intro-desc",
+      "type": "info",
+      "bg": "images/bg-reception.png",
+      "overlay": 0.45,
+      "heading": "About this module",
+      "text": "Replace this with your own introductory description. You can edit this text directly in the module.json file, or double-click it in layout mode (?layout) to edit in place.",
+      "ctaLabel": "Start",
+      "next": "intro-clara"
+    },
+    {
+      "id": "intro-clara",
+      "type": "dialogue",
+      "bg": "images/bg-reception.png",
+      "overlay": 0,
+      "character": "clara",
+      "emotion": "waving",
+      "characterEnter": "slide-right",
+      "bubblePointer": "right",
+      "text": "Hi, I'm Clara! I'll be your guide through this training. We'll work through some real situations you might face on the floor — and explore what good communication actually looks like in the moment.",
+      "ctaLabel": "Let's go",
+      "next": "intro-clara-2"
+    },
+    {
+      "id": "intro-clara-2",
+      "type": "dialogue",
+      "bg": "images/bg-reception.png",
+      "overlay": 0,
+      "keepLayer": true,
+      "character": "clara",
+      "emotion": "waving",
+      "characterEnter": "none",
+      "bubblePointer": "right",
+      "bubbleEnter": "fade",
+      "text": "We'll work through a few common situations on the floor — and look at what good communication actually looks like in practice.",
+      "ctaLabel": "Continue",
+      "next": "scene-01"
+    },
+    {
+      "id": "scene-01",
+      "bg": "images/Outside Hospital Room Setting.png",
+      "bgEffect": "ken-burns",
+      "overlay": 0.55,
+      "elements": [
+        {
+          "id": "time-stamp",
+          "type": "text",
+          "content": "7:02 AM — Morning Shift",
+          "style": "label",
+          "x": 7,
+          "y": 11,
+          "enter": "slide-left",
+          "delay": 0.2
+        },
+        {
+          "id": "scene-body",
+          "type": "text",
+          "content": "The floor is short-staffed again. You are the incoming charge nurse, and the overnight team looks exhausted.",
+          "style": "body",
+          "x": 7,
+          "y": 58,
+          "w": 52,
+          "enter": "slide-up",
+          "delay": 0.75
+        }
+      ],
+      "next": "dialogue-01"
+    },
+    {
+      "id": "dialogue-01",
+      "type": "dialogue",
+      "bg": "images/Hospital Room Setting.png",
+      "overlay": 0,
+      "character": "mr-james",
+      "emotion": "furious",
+      "bubblePointer": "right",
+      "text": "\"I've been waiting THREE hours. Three. I pressed that call button so many times my finger is numb. Does anyone actually work here?\"",
+      "ctaLabel": "Continue",
+      "next": "choice-01",
+      "fadeColor": "#2B4672"
+    },
+    {
+      "id": "choice-01",
+      "type": "choice",
+      "bg": "images/Hospital Room Setting.png",
+      "overlay": 0,
+      "character": "mr-james",
+      "emotion": "furious",
+      "question": "Mr. James is clearly in distress. You have limited information about why there was a delay. What do you do first?",
+      "choices": [
+        {
+          "label": "Acknowledge the wait and apologize before asking any questions",
+          "goto": "path-empathy",
+          "score": 18
+        },
+        {
+          "label": "Explain that the floor is short-staffed and the team has been doing their best",
+          "goto": "path-explain",
+          "score": -8
+        },
+        {
+          "label": "Immediately promise to find out what happened and fix it",
+          "goto": "path-promise",
+          "score": -4
+        }
+      ]
+    },
+    {
+      "id": "path-empathy",
+      "bg": "images/Hospital Room Setting.png",
+      "overlay": 0.55,
+      "elements": [
+        {
+          "id": "your-line",
+          "type": "text",
+          "content": "\"Mr. James, I hear you — three hours is far too long, and I'm truly sorry. That is not the experience you should have here. I'm here now and I'm not leaving until we've addressed everything you need.\"",
+          "style": "speech",
+          "x": 7,
+          "y": 14,
+          "w": 58,
+          "enter": "slide-left",
+          "delay": 0.2
+        },
+        {
+          "id": "narrator",
+          "type": "text",
+          "content": "He exhales. His shoulders drop slightly.",
+          "style": "caption",
+          "x": 7,
+          "y": 58,
+          "w": 48,
+          "enter": "fade",
+          "delay": 1.2
+        }
+      ],
+      "next": "feedback-empathy"
+    },
+    {
+      "id": "feedback-empathy",
+      "type": "info",
+      "bg": "images/Hospital Room Setting.png",
+      "overlay": 0.72,
+      "heading": "Strong choice.",
+      "text": "You validated the patient's experience before explaining or problem-solving. Leading with acknowledgment in an emotionally escalated moment signals that you see him as a person, not a complaint to manage. This is the fastest path to de-escalation — and to trust.",
+      "ctaLabel": "Next scenario",
+      "next": "scene-02",
+      "cardEnter": "fade"
+    },
+    {
+      "id": "path-explain",
+      "bg": "images/Hospital Room Setting.png",
+      "overlay": 0.55,
+      "elements": [
+        {
+          "id": "your-line",
+          "type": "text",
+          "content": "\"I understand your frustration. We're short-staffed today and the team has been doing everything they can to keep up.\"",
+          "style": "speech",
+          "x": 7,
+          "y": 14,
+          "w": 58,
+          "enter": "slide-left",
+          "delay": 0.2
+        },
+        {
+          "id": "narrator",
+          "type": "text",
+          "content": "His jaw tightens. He grips the call button again.",
+          "style": "caption",
+          "x": 7,
+          "y": 58,
+          "w": 48,
+          "enter": "fade",
+          "delay": 1.1
+        }
+      ],
+      "next": "feedback-explain"
+    },
+    {
+      "id": "feedback-explain",
+      "type": "info",
+      "bg": "images/Hospital Room Setting.png",
+      "overlay": 0.72,
+      "heading": "Technically true, emotionally costly.",
+      "text": "Explaining the staffing problem shifts focus from his experience to your constraints. To an already frustrated patient, this reads as making excuses. He doesn't need to understand your challenges right now — he needs to feel heard. Lead with acknowledgment, then explain if needed.",
+      "ctaLabel": "Next scenario",
+      "next": "scene-02",
+      "cardEnter": "fade"
+    },
+    {
+      "id": "path-promise",
+      "bg": "images/Hospital Room Setting.png",
+      "overlay": 0.55,
+      "elements": [
+        {
+          "id": "your-line",
+          "type": "text",
+          "content": "\"I'll find out exactly what happened and make sure it doesn't happen again. Let me pull up your chart right now.\"",
+          "style": "speech",
+          "x": 7,
+          "y": 14,
+          "w": 58,
+          "enter": "slide-left",
+          "delay": 0.2
+        },
+        {
+          "id": "narrator",
+          "type": "text",
+          "content": "\"You said that last time.\" He looks away.",
+          "style": "speech",
+          "x": 7,
+          "y": 56,
+          "w": 44,
+          "enter": "fade",
+          "delay": 1.2
+        }
+      ],
+      "next": "feedback-promise"
+    },
+    {
+      "id": "feedback-promise",
+      "type": "info",
+      "bg": "images/Hospital Room Setting.png",
+      "overlay": 0.72,
+      "heading": "Action-forward, but rushed.",
+      "text": "Jumping straight to fixing the problem can feel dismissive — as if you're moving past his feelings to get to the task. Especially for a patient who has already waited, a promise without acknowledgment lands hollow. Validate first, then act.",
+      "ctaLabel": "Next scenario",
+      "next": "scene-02",
+      "cardEnter": "fade"
+    },
+    {
+      "id": "scene-02",
+      "bg": "images/Outside Hospital Room Setting.png",
+      "bgEffect": "ken-burns",
+      "overlay": 0.52,
+      "elements": [
+        {
+          "id": "time-stamp",
+          "type": "text",
+          "content": "More scenarios coming soon",
+          "style": "label",
+          "x": 7,
+          "y": 11,
+          "enter": "slide-left",
+          "delay": 0.2
+        },
+        {
+          "id": "end-text",
+          "type": "text",
+          "content": "You've completed Scenario 1. Additional content is in development.",
+          "style": "body",
+          "x": 7,
+          "y": 56,
+          "w": 52,
+          "enter": "slide-up",
+          "delay": 0.7
+        }
+      ]
+    },
+    {
+      "id": "demo-quiz-1",
+      "type": "question",
+      "bg": "images/bg-reception.png",
+      "overlay": 0.5,
+      "menuTitle": "Knowledge Check",
+      "question": "Mr. James raises his voice at the front desk. What's the strongest first move?",
+      "mode": "single",
+      "options": [
+        {
+          "label": "Explain the hospital's visitor policy immediately"
+        },
+        {
+          "label": "Acknowledge his frustration before anything else"
+        },
+        {
+          "label": "Ask him to lower his voice"
+        },
+        {
+          "label": "Call your supervisor"
+        }
+      ],
+      "correct": [
+        1
+      ],
+      "points": 10,
+      "attempts": 2,
+      "layers": [
+        {
+          "id": "correct",
+          "modal": true,
+          "overlays": [
+            {
+              "id": "fb-head",
+              "type": "text",
+              "style": "heading",
+              "x": "30%",
+              "y": "34%",
+              "w": "40%",
+              "text": "Exactly right.",
+              "bgColor": "#ffffff",
+              "borderRadius": 12
+            },
+            {
+              "id": "fb-body",
+              "type": "text",
+              "style": "body",
+              "x": "30%",
+              "y": "44%",
+              "w": "40%",
+              "text": "Acknowledgment de-escalates. Policy can wait until he feels heard.",
+              "bgColor": "#ffffff",
+              "borderRadius": 12
+            }
+          ],
+          "elements": [
+            {
+              "id": "fb-next",
+              "type": "button",
+              "label": "Continue",
+              "x": 42,
+              "y": 60,
+              "goto": "demo-quiz-2"
+            }
+          ]
+        },
+        {
+          "id": "tryAgain",
+          "modal": true,
+          "overlays": [
+            {
+              "id": "fb-ta",
+              "type": "text",
+              "style": "body",
+              "x": "32%",
+              "y": "42%",
+              "w": "36%",
+              "text": "Not quite — think about what he needs FIRST. One more try.",
+              "bgColor": "#ffffff",
+              "borderRadius": 12
+            }
+          ]
+        },
+        {
+          "id": "incorrect",
+          "modal": true,
+          "overlays": [
+            {
+              "id": "fb-inc",
+              "type": "text",
+              "style": "body",
+              "x": "30%",
+              "y": "42%",
+              "w": "40%",
+              "text": "The strongest first move is acknowledging his frustration — connection before correction.",
+              "bgColor": "#ffffff",
+              "borderRadius": 12
+            }
+          ],
+          "elements": [
+            {
+              "id": "fb-next2",
+              "type": "button",
+              "label": "Continue",
+              "x": 42,
+              "y": 58,
+              "goto": "demo-quiz-2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "demo-quiz-2",
+      "type": "question",
+      "bg": "images/bg-reception.png",
+      "overlay": 0.5,
+      "question": "Which of these help rebuild trust after a tense exchange? (Choose all that apply)",
+      "mode": "multiple",
+      "options": [
+        {
+          "label": "Following up later in the shift"
+        },
+        {
+          "label": "Avoiding the patient's room"
+        },
+        {
+          "label": "Naming what went wrong without blame"
+        },
+        {
+          "label": "Documenting the incident only"
+        }
+      ],
+      "correct": [
+        0,
+        2
+      ],
+      "points": 10,
+      "attempts": 1,
+      "next": "demo-drag"
+    },
+    {
+      "id": "demo-drag",
+      "type": "dragdrop",
+      "bg": "images/bg-reception.png",
+      "overlay": 0.55,
+      "menuTitle": "Sort the Responses",
+      "question": "Drag each response to the shift it belongs to.",
+      "targets": [
+        {
+          "id": "t-esc",
+          "label": "Escalates",
+          "x": "8%",
+          "y": "30%",
+          "w": "38%",
+          "h": "44%"
+        },
+        {
+          "id": "t-de",
+          "label": "De-escalates",
+          "x": "54%",
+          "y": "30%",
+          "w": "38%",
+          "h": "44%"
+        }
+      ],
+      "items": [
+        {
+          "id": "i-1",
+          "label": "“Calm down, sir.”",
+          "x": "10%",
+          "y": "12%",
+          "target": "t-esc"
+        },
+        {
+          "id": "i-2",
+          "label": "“I hear you — tell me more.”",
+          "x": "40%",
+          "y": "12%",
+          "target": "t-de"
+        },
+        {
+          "id": "i-3",
+          "label": "“That's just the policy.”",
+          "x": "70%",
+          "y": "12%",
+          "target": "t-esc"
+        }
+      ],
+      "points": 10,
+      "attempts": 2,
+      "next": "demo-text"
+    },
+    {
+      "id": "demo-text",
+      "type": "question",
+      "mode": "text",
+      "bg": "images/bg-reception.png",
+      "overlay": 0.5,
+      "question": "In one word: what does Mr. James need before information?",
+      "placeholder": "one word…",
+      "answers": [
+        "acknowledgment",
+        "acknowledgement",
+        "empathy",
+        "validation",
+        "to be heard"
+      ],
+      "saveTo": "learnerAnswer",
+      "points": 10,
+      "attempts": 2,
+      "next": "demo-results"
+    },
+    {
+      "id": "demo-results",
+      "type": "results",
+      "bg": "images/bg-reception.png",
+      "overlay": 0.55,
+      "menuTitle": "Results",
+      "heading": "Knowledge Check Results",
+      "passingScore": 70,
+      "text": "Nice work, %learnerName%. Your responses shape how the rest of the shift unfolds.",
+      "retrySlide": "demo-quiz-1",
+      "retryLabel": "Retake the check",
+      "next": "intro"
+    }
+  ],
+  "player": {
+    "menu": true,
+    "prevNext": true,
+    "menuAll": false
+  },
+  "resume": "prompt",
+  "variables": {
+    "learnerName": "Colleague",
+    "empathyChoices": 0
+  }
+}

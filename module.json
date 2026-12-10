@@ -8,32 +8,67 @@
   "characters": {
     "clara": {
       "name": "Clara",
+      "alt": "Clara, the charge nurse",
       "emotions": {
         "waving": "images/clara-waving.png",
         "neutral": "images/Clara Standing.png",
         "happy": "images/Clara Standing.png"
       }
     },
-    "mr-james": {
-      "name": "Mr. James",
+    "patient1": {
+      "name": "Elena Rodriguez",
+      "alt": "Elena Rodriguez, 45, one day after gallbladder surgery",
       "emotions": {
-        "furious": "images/char-james-furious.png",
-        "angry": "images/char-james-angry.png",
-        "neutral": "images/char-james-neutral.png",
-        "calm": "images/char-james-calm.png"
+        "confused": "images/patients/elena-confused.png",
+        "angry": "images/patients/elena-angry.png",
+        "happy": "images/patients/elena-happy.png",
+        "relieved": "images/patients/elena-relieved.png",
+        "animated": "images/patients/elena-animated.png",
+        "pain": "images/patients/elena-pain.png",
+        "neutral": "images/patients/elena-confused.png"
       }
     },
-    "nurse-rivera": {
-      "name": "Nurse Rivera",
+    "patient2": {
+      "name": "Giorgi Beridze",
+      "alt": "Giorgi Beridze, 32, with new chest pain",
       "emotions": {
-        "frustrated": "images/char-rivera-frustrated.png",
-        "neutral": "images/char-rivera-neutral.png"
+        "confused": "images/patients/giorgi-confused.png",
+        "angry": "images/patients/giorgi-angry.png",
+        "happy": "images/patients/giorgi-happy.png",
+        "relieved": "images/patients/giorgi-relieved.png",
+        "animated": "images/patients/giorgi-animated.png",
+        "pain": "images/patients/giorgi-pain.png",
+        "neutral": "images/patients/giorgi-confused.png"
+      }
+    },
+    "patient3": {
+      "name": "Fatima Al-Hassan",
+      "alt": "Fatima Al-Hassan, 58, being discharged",
+      "emotions": {
+        "confused": "images/patients/fatima-confused.png",
+        "angry": "images/patients/fatima-angry.png",
+        "happy": "images/patients/fatima-happy.png",
+        "relieved": "images/patients/fatima-relieved.png",
+        "animated": "images/patients/fatima-animated.png",
+        "pain": "images/patients/fatima-pain.png",
+        "neutral": "images/patients/fatima-confused.png"
       }
     }
   },
   "meter": {
     "happyFace": "",
-    "angryFace": ""
+    "angryFace": "",
+    "label": "Patient trust"
+  },
+  "player": {
+    "menu": true,
+    "prevNext": true,
+    "menuAll": false
+  },
+  "resume": "prompt",
+  "variables": {
+    "learnerName": "Colleague",
+    "learnerSentence": ""
   },
   "slides": [
     {
@@ -41,10 +76,12 @@
       "type": "title",
       "bg": "images/bg-reception.png",
       "overlay": 0.45,
+      "bgDecorative": true,
+      "menuTitle": "Start",
       "card": {
         "title": "A Shift in Understanding",
-        "subtitle": "A communication training module for healthcare professionals",
-        "cta": "Begin"
+        "subtitle": "Using Lingo, Magnus Health's AI translation tool, with care",
+        "cta": "Begin your shift"
       },
       "next": "intro-desc"
     },
@@ -52,50 +89,135 @@
       "id": "intro-desc",
       "type": "info",
       "bg": "images/bg-reception.png",
+      "bgDecorative": true,
       "overlay": 0.45,
       "heading": "About this module",
-      "text": "Replace this with your own introductory description. You can edit this text directly in the module.json file, or double-click it in layout mode (?layout) to edit in place.",
+      "text": "[PLACEHOLDER: 2–3 sentences for the learner: what Lingo is, that they'll work one shift with three patients, about how long it takes (chunks under 15 min each), and the 'what's in it for me'.]",
       "ctaLabel": "Start",
-      "next": "intro-clara"
+      "next": "clara-1"
     },
     {
-      "id": "intro-clara",
+      "id": "clara-1",
       "type": "dialogue",
       "bg": "images/bg-reception.png",
+      "bgDecorative": true,
       "overlay": 0,
       "character": "clara",
       "emotion": "waving",
-      "characterEnter": "slide-right",
       "bubblePointer": "right",
-      "text": "Hi, I'm Clara! I'll be your guide through this training. We'll work through some real situations you might face on the floor — and explore what good communication actually looks like in the moment.",
-      "ctaLabel": "Let's go",
-      "next": "intro-clara-2"
-    },
-    {
-      "id": "intro-clara-2",
-      "type": "dialogue",
-      "bg": "images/bg-reception.png",
-      "overlay": 0,
-      "keepLayer": true,
-      "character": "clara",
-      "emotion": "waving",
-      "characterEnter": "none",
-      "bubblePointer": "right",
-      "bubbleEnter": "fade",
-      "text": "We'll work through a few common situations on the floor — and look at what good communication actually looks like in practice.",
+      "text": "[PLACEHOLDER: Clara welcomes you to the floor at Magnus Health and introduces herself.]",
       "ctaLabel": "Continue",
-      "next": "scene-01"
+      "next": "clara-2",
+      "characterEnter": "slide-right"
     },
     {
-      "id": "scene-01",
-      "bg": "images/Outside Hospital Room Setting.png",
-      "bgEffect": "ken-burns",
-      "overlay": 0.55,
+      "id": "clara-2",
+      "type": "dialogue",
+      "bg": "images/bg-reception.png",
+      "bgDecorative": true,
+      "overlay": 0,
+      "character": "clara",
+      "emotion": "neutral",
+      "bubblePointer": "right",
+      "text": "[PLACEHOLDER: Clara: Lingo is rolling out this week. It's useful, but it isn't always the right tool. Preview the three questions you'll keep asking: Can I use Lingo for this? How do I check they understood? When do I escalate?]",
+      "ctaLabel": "Continue",
+      "next": "desk-0"
+    },
+    {
+      "id": "desk-0",
+      "bg": "images/Desk Setting (no Lingo).png",
+      "overlay": 0.15,
+      "menuTitle": "Your Desk",
+      "bgAlt": "Your nursing station desk: a computer, a phone, and paperwork.",
       "elements": [
         {
           "id": "time-stamp",
           "type": "text",
-          "content": "7:02 AM — Morning Shift",
+          "content": "6:55 AM — Start of shift",
+          "style": "label",
+          "x": 5,
+          "y": 6,
+          "enter": "slide-left"
+        },
+        {
+          "id": "desk-hint",
+          "type": "text",
+          "content": "Explore your desk, then continue.",
+          "style": "body",
+          "x": 5,
+          "y": 14,
+          "w": 40,
+          "enter": "fade",
+          "delay": 0.4
+        }
+      ],
+      "hotspots": [
+        {
+          "id": "hs-computer",
+          "label": "Computer",
+          "tooltip": "Computer",
+          "x": "28%",
+          "y": "14%",
+          "w": "32%",
+          "h": "42%",
+          "popup": {
+            "heading": "Patient list",
+            "text": "[PLACEHOLDER: Today's three patients: room, preferred language, reason for visit.]"
+          }
+        },
+        {
+          "id": "hs-phone",
+          "label": "Phone",
+          "tooltip": "Phone",
+          "x": "1%",
+          "y": "54%",
+          "w": "17%",
+          "h": "26%",
+          "popup": {
+            "heading": "Interpreter line",
+            "text": "[PLACEHOLDER: How to reach a professional interpreter at Magnus (phone/video), and typical wait time.]"
+          }
+        },
+        {
+          "id": "hs-notes",
+          "label": "Notes",
+          "tooltip": "Notes",
+          "x": "62%",
+          "y": "66%",
+          "w": "26%",
+          "h": "22%",
+          "popup": {
+            "heading": "Shift notes",
+            "text": "[PLACEHOLDER: Clara's handoff notes.]"
+          }
+        }
+      ],
+      "next": "clara-lingo"
+    },
+    {
+      "id": "clara-lingo",
+      "type": "dialogue",
+      "bg": "images/Desk Setting (no Lingo).png",
+      "bgDecorative": true,
+      "overlay": 0,
+      "character": "clara",
+      "emotion": "happy",
+      "bubblePointer": "right",
+      "text": "[PLACEHOLDER: Clara hands you the Lingo tablet and explains its two modes: Nurse→Patient (tap to speak) and Patient→Nurse (tap to listen).]",
+      "ctaLabel": "Continue",
+      "next": "p1-scene"
+    },
+    {
+      "id": "p1-scene",
+      "bg": "images/Outside Hospital Room Setting.png",
+      "bgEffect": "ken-burns",
+      "overlay": 0.55,
+      "bgDecorative": true,
+      "elements": [
+        {
+          "id": "time-stamp",
+          "type": "text",
+          "content": "7:30 AM — Room 312 · Elena Rodriguez, 45",
           "style": "label",
           "x": 7,
           "y": 11,
@@ -105,189 +227,252 @@
         {
           "id": "scene-body",
           "type": "text",
-          "content": "The floor is short-staffed again. You are the incoming charge nurse, and the overnight team looks exhausted.",
+          "content": "[PLACEHOLDER: Scene setup: Elena is one day after gallbladder surgery. She's pressing the call button and doesn't speak English.]",
           "style": "body",
           "x": 7,
-          "y": 58,
-          "w": 52,
-          "enter": "slide-up",
-          "delay": 0.75
+          "y": 22,
+          "w": 55,
+          "enter": "fade",
+          "delay": 0.6
         }
       ],
-      "next": "dialogue-01"
+      "next": "p1-meet",
+      "menuTitle": "Elena Rodriguez"
     },
     {
-      "id": "dialogue-01",
+      "id": "p1-meet",
       "type": "dialogue",
       "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
       "overlay": 0,
-      "character": "mr-james",
-      "emotion": "furious",
+      "character": "patient1",
+      "emotion": "pain",
       "bubblePointer": "right",
-      "text": "\"I've been waiting THREE hours. Three. I pressed that call button so many times my finger is numb. Does anyone actually work here?\"",
+      "text": "[PLACEHOLDER: Elena, in her (invented) language, gestures at her IV site. Show it untranslated, or play audio.]",
       "ctaLabel": "Continue",
-      "next": "choice-01",
-      "fadeColor": "#2B4672"
+      "next": "p1-decide"
     },
     {
-      "id": "choice-01",
+      "id": "p1-decide",
       "type": "choice",
       "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
       "overlay": 0,
-      "character": "mr-james",
-      "emotion": "furious",
-      "question": "Mr. James is clearly in distress. You have limited information about why there was a delay. What do you do first?",
+      "character": "patient1",
+      "emotion": "pain",
+      "question": "Elena is pointing at her IV site and asking you something. How will you communicate?",
       "choices": [
         {
-          "label": "Acknowledge the wait and apologize before asking any questions",
-          "goto": "path-empathy",
-          "score": 18
+          "label": "Use Lingo: this is routine communication",
+          "goto": "p1-path-lingo"
         },
         {
-          "label": "Explain that the floor is short-staffed and the team has been doing their best",
-          "goto": "path-explain",
-          "score": -8
+          "label": "Call a professional interpreter",
+          "goto": "p1-path-interp"
         },
         {
-          "label": "Immediately promise to find out what happened and fix it",
-          "goto": "path-promise",
-          "score": -4
+          "label": "Get by with English and gestures",
+          "goto": "p1-path-gesture"
         }
       ]
     },
     {
-      "id": "path-empathy",
+      "id": "p1-path-lingo",
       "bg": "images/Hospital Room Setting.png",
-      "overlay": 0.55,
+      "bgDecorative": true,
+      "overlay": 0.25,
+      "ariaLabel": "Lingo translation, Elena Rodriguez",
       "elements": [
         {
-          "id": "your-line",
-          "type": "text",
-          "content": "\"Mr. James, I hear you — three hours is far too long, and I'm truly sorry. That is not the experience you should have here. I'm here now and I'm not leaving until we've addressed everything you need.\"",
-          "style": "speech",
-          "x": 7,
-          "y": 14,
-          "w": 58,
-          "enter": "slide-left",
+          "id": "patient",
+          "type": "image",
+          "src": "images/patients/elena-pain.png",
+          "alt": "Elena Rodriguez, pain",
+          "x": 12,
+          "y": 30,
+          "w": 24,
+          "enter": "fade"
+        },
+        {
+          "id": "lingo-phone",
+          "type": "image",
+          "src": "images/Lingo (PT to Nurse).png",
+          "alt": "The Lingo app, Patient to Nurse mode",
+          "x": 58,
+          "y": 4,
+          "w": 24,
+          "enter": "slide-up",
           "delay": 0.2
         },
         {
-          "id": "narrator",
-          "type": "text",
-          "content": "He exhales. His shoulders drop slightly.",
-          "style": "caption",
-          "x": 7,
-          "y": 58,
-          "w": 48,
-          "enter": "fade",
-          "delay": 1.2
+          "id": "lingo-text",
+          "type": "typewriter",
+          "content": "Is this pain where my IV goes in normal?",
+          "style": "lingo",
+          "x": 60.6,
+          "y": 37,
+          "w": 19,
+          "enter": "none",
+          "delay": 0.9,
+          "speed": 28
         }
       ],
-      "next": "feedback-empathy"
+      "next": "p1-path-lingo-2"
     },
     {
-      "id": "feedback-empathy",
-      "type": "info",
+      "id": "p1-path-lingo-2",
       "bg": "images/Hospital Room Setting.png",
-      "overlay": 0.72,
-      "heading": "Strong choice.",
-      "text": "You validated the patient's experience before explaining or problem-solving. Leading with acknowledgment in an emotionally escalated moment signals that you see him as a person, not a complaint to manage. This is the fastest path to de-escalation — and to trust.",
-      "ctaLabel": "Next scenario",
-      "next": "scene-02",
-      "cardEnter": "fade"
-    },
-    {
-      "id": "path-explain",
-      "bg": "images/Hospital Room Setting.png",
-      "overlay": 0.55,
+      "bgDecorative": true,
+      "overlay": 0.25,
+      "ariaLabel": "Lingo translation, Elena Rodriguez",
       "elements": [
         {
-          "id": "your-line",
-          "type": "text",
-          "content": "\"I understand your frustration. We're short-staffed today and the team has been doing everything they can to keep up.\"",
-          "style": "speech",
-          "x": 7,
-          "y": 14,
-          "w": 58,
-          "enter": "slide-left",
+          "id": "patient",
+          "type": "image",
+          "src": "images/patients/elena-relieved.png",
+          "alt": "Elena Rodriguez, relieved",
+          "x": 12,
+          "y": 30,
+          "w": 24,
+          "enter": "fade"
+        },
+        {
+          "id": "lingo-phone",
+          "type": "image",
+          "src": "images/Lingo (Nurse to PT).png",
+          "alt": "The Lingo app, Nurse to Patient mode",
+          "x": 58,
+          "y": 4,
+          "w": 24,
+          "enter": "slide-up",
           "delay": 0.2
         },
         {
-          "id": "narrator",
-          "type": "text",
-          "content": "His jaw tightens. He grips the call button again.",
-          "style": "caption",
-          "x": 7,
-          "y": 58,
-          "w": 48,
-          "enter": "fade",
-          "delay": 1.1
+          "id": "lingo-text",
+          "type": "typewriter",
+          "content": "[PLACEHOLDER: Your short, plain-language reassurance about IV-site soreness, as Lingo shows it]",
+          "style": "lingo",
+          "x": 60.6,
+          "y": 37,
+          "w": 19,
+          "enter": "none",
+          "delay": 0.9,
+          "speed": 28
         }
       ],
-      "next": "feedback-explain"
+      "next": "p1-verify"
     },
     {
-      "id": "feedback-explain",
-      "type": "info",
+      "id": "p1-verify",
+      "type": "choice",
       "bg": "images/Hospital Room Setting.png",
-      "overlay": 0.72,
-      "heading": "Technically true, emotionally costly.",
-      "text": "Explaining the staffing problem shifts focus from his experience to your constraints. To an already frustrated patient, this reads as making excuses. He doesn't need to understand your challenges right now — he needs to feel heard. Lead with acknowledgment, then explain if needed.",
-      "ctaLabel": "Next scenario",
-      "next": "scene-02",
-      "cardEnter": "fade"
-    },
-    {
-      "id": "path-promise",
-      "bg": "images/Hospital Room Setting.png",
-      "overlay": 0.55,
-      "elements": [
+      "bgDecorative": true,
+      "overlay": 0,
+      "character": "patient1",
+      "emotion": "relieved",
+      "question": "Elena nods. Lingo says she understood. How do you confirm it?",
+      "choices": [
         {
-          "id": "your-line",
-          "type": "text",
-          "content": "\"I'll find out exactly what happened and make sure it doesn't happen again. Let me pull up your chart right now.\"",
-          "style": "speech",
-          "x": 7,
-          "y": 14,
-          "w": 58,
-          "enter": "slide-left",
-          "delay": 0.2
+          "label": "Ask them to repeat it back in their own words (teach-back)",
+          "goto": "p1-good"
         },
         {
-          "id": "narrator",
-          "type": "text",
-          "content": "\"You said that last time.\" He looks away.",
-          "style": "speech",
-          "x": 7,
-          "y": 56,
-          "w": 44,
-          "enter": "fade",
-          "delay": 1.2
+          "label": "Ask \"Do you understand?\"",
+          "goto": "p1-weak"
+        },
+        {
+          "label": "Move on; the translation looked right",
+          "goto": "p1-weak"
         }
-      ],
-      "next": "feedback-promise"
+      ]
     },
     {
-      "id": "feedback-promise",
+      "id": "p1-good",
       "type": "info",
       "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
       "overlay": 0.72,
-      "heading": "Action-forward, but rushed.",
-      "text": "Jumping straight to fixing the problem can feel dismissive — as if you're moving past his feelings to get to the task. Especially for a patient who has already waited, a promise without acknowledgment lands hollow. Validate first, then act.",
-      "ctaLabel": "Next scenario",
-      "next": "scene-02",
-      "cardEnter": "fade"
+      "heading": "Verified.",
+      "text": "[PLACEHOLDER: Why teach-back / back-translation beats a yes-or-no check (Action Map: validate understanding; ask patients to demonstrate).]",
+      "ctaLabel": "Continue",
+      "next": "p1-doc"
     },
     {
-      "id": "scene-02",
+      "id": "p1-weak",
+      "type": "info",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0.72,
+      "heading": "Not quite.",
+      "text": "[PLACEHOLDER: Feedback: 'yes' isn't evidence of understanding. Model teach-back.]",
+      "ctaLabel": "Continue",
+      "next": "p1-verify"
+    },
+    {
+      "id": "p1-path-interp",
+      "type": "info",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0.72,
+      "heading": "Safe, but not needed here.",
+      "text": "[PLACEHOLDER: Feedback: simple reassurance about a common post-op symptom is routine, so Lingo is appropriate, and an interpreter costs time and money (Action Map business goal: interpreter costs down 20%).]",
+      "ctaLabel": "Continue",
+      "next": "p1-decide"
+    },
+    {
+      "id": "p1-path-gesture",
+      "type": "info",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0.72,
+      "heading": "Risky.",
+      "text": "[PLACEHOLDER: Feedback: guessing with gestures leads to miscommunication. Use the tools you have.]",
+      "ctaLabel": "Continue",
+      "next": "p1-decide"
+    },
+    {
+      "id": "p1-doc",
+      "type": "question",
+      "mode": "multiple",
+      "bg": "images/Desk Setting.png",
+      "bgDecorative": true,
+      "overlay": 0.5,
+      "menuTitle": "Document: Elena",
+      "question": "Back at your desk: what belongs in the note for this interaction? (Choose all that apply)",
+      "options": [
+        {
+          "label": "Communication method used (Lingo)"
+        },
+        {
+          "label": "How understanding was verified"
+        },
+        {
+          "label": "Any issues with the translation"
+        },
+        {
+          "label": "[PLACEHOLDER: a distractor]"
+        }
+      ],
+      "correct": [
+        0,
+        1,
+        2
+      ],
+      "points": 10,
+      "attempts": 2,
+      "next": "p2-scene"
+    },
+    {
+      "id": "p2-scene",
       "bg": "images/Outside Hospital Room Setting.png",
       "bgEffect": "ken-burns",
-      "overlay": 0.52,
+      "overlay": 0.55,
+      "bgDecorative": true,
       "elements": [
         {
           "id": "time-stamp",
           "type": "text",
-          "content": "More scenarios coming soon",
+          "content": "10:15 AM — Room 318 · Giorgi Beridze, 32",
           "style": "label",
           "x": 7,
           "y": 11,
@@ -295,178 +480,487 @@
           "delay": 0.2
         },
         {
-          "id": "end-text",
+          "id": "scene-body",
           "type": "text",
-          "content": "You've completed Scenario 1. Additional content is in development.",
+          "content": "[PLACEHOLDER: Scene setup: Giorgi reports new chest pain. He's alone and his family is on the way.]",
           "style": "body",
           "x": 7,
-          "y": 56,
-          "w": 52,
+          "y": 22,
+          "w": 55,
+          "enter": "fade",
+          "delay": 0.6
+        }
+      ],
+      "next": "p2-meet",
+      "menuTitle": "Giorgi Beridze"
+    },
+    {
+      "id": "p2-meet",
+      "type": "dialogue",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0,
+      "character": "patient2",
+      "emotion": "pain",
+      "bubblePointer": "right",
+      "text": "[PLACEHOLDER: Giorgi, in his (invented) language, describes what he's feeling, hand on his chest.]",
+      "ctaLabel": "Continue",
+      "next": "p2-decide"
+    },
+    {
+      "id": "p2-decide",
+      "type": "choice",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0,
+      "character": "patient2",
+      "emotion": "pain",
+      "question": "Giorgi has new chest pain and is alone. How will you communicate?",
+      "choices": [
+        {
+          "label": "Use Lingo: this is routine communication",
+          "goto": "p2-path-lingo"
+        },
+        {
+          "label": "Call a professional interpreter",
+          "goto": "p2-path-interp"
+        },
+        {
+          "label": "Get by with English and gestures",
+          "goto": "p2-path-gesture"
+        }
+      ]
+    },
+    {
+      "id": "p2-path-lingo",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0.25,
+      "ariaLabel": "Lingo translation, Giorgi Beridze",
+      "elements": [
+        {
+          "id": "patient",
+          "type": "image",
+          "src": "images/patients/giorgi-pain.png",
+          "alt": "Giorgi Beridze, pain",
+          "x": 12,
+          "y": 30,
+          "w": 24,
+          "enter": "fade"
+        },
+        {
+          "id": "lingo-phone",
+          "type": "image",
+          "src": "images/Lingo (PT to Nurse).png",
+          "alt": "The Lingo app, Patient to Nurse mode",
+          "x": 58,
+          "y": 4,
+          "w": 24,
           "enter": "slide-up",
-          "delay": 0.7
+          "delay": 0.2
+        },
+        {
+          "id": "lingo-text",
+          "type": "typewriter",
+          "content": "Chest pressure.",
+          "style": "lingo",
+          "x": 60.6,
+          "y": 37,
+          "w": 19,
+          "enter": "none",
+          "delay": 0.9,
+          "speed": 28
+        }
+      ],
+      "next": "p2-ask"
+    },
+    {
+      "id": "p2-ask",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0.25,
+      "ariaLabel": "Lingo translation, Giorgi Beridze",
+      "elements": [
+        {
+          "id": "patient",
+          "type": "image",
+          "src": "images/patients/giorgi-pain.png",
+          "alt": "Giorgi Beridze, pain",
+          "x": 12,
+          "y": 30,
+          "w": 24,
+          "enter": "fade"
+        },
+        {
+          "id": "lingo-phone",
+          "type": "image",
+          "src": "images/Lingo (Nurse to PT).png",
+          "alt": "The Lingo app, Nurse to Patient mode",
+          "x": 58,
+          "y": 4,
+          "w": 24,
+          "enter": "slide-up",
+          "delay": 0.2
+        },
+        {
+          "id": "lingo-text",
+          "type": "typewriter",
+          "content": "[PLACEHOLDER: Your follow-up question, e.g. when it started or whether it spreads, as Lingo shows it]",
+          "style": "lingo",
+          "x": 60.6,
+          "y": 37,
+          "w": 19,
+          "enter": "none",
+          "delay": 0.9,
+          "speed": 28
+        }
+      ],
+      "next": "p2-reply-1"
+    },
+    {
+      "id": "p2-reply-1",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0.25,
+      "ariaLabel": "Lingo translation, Giorgi Beridze",
+      "elements": [
+        {
+          "id": "patient",
+          "type": "image",
+          "src": "images/patients/giorgi-confused.png",
+          "alt": "Giorgi Beridze, confused",
+          "x": 12,
+          "y": 30,
+          "w": 24,
+          "enter": "fade"
+        },
+        {
+          "id": "lingo-phone",
+          "type": "image",
+          "src": "images/Lingo (PT to Nurse).png",
+          "alt": "The Lingo app, Patient to Nurse mode",
+          "x": 58,
+          "y": 4,
+          "w": 24,
+          "enter": "slide-up",
+          "delay": 0.2
+        },
+        {
+          "id": "lingo-text",
+          "type": "typewriter",
+          "content": "[PLACEHOLDER: Lingo's translation of an answer that doesn't match your question. That mismatch is the cue.]",
+          "style": "lingo",
+          "x": 60.6,
+          "y": 37,
+          "w": 19,
+          "enter": "none",
+          "delay": 0.9,
+          "speed": 28
+        }
+      ],
+      "next": "p2-cue"
+    },
+    {
+      "id": "p2-cue",
+      "type": "choice",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0,
+      "character": "patient2",
+      "emotion": "angry",
+      "question": "Giorgi's answer doesn't match your question, and he looks frustrated. What now?",
+      "choices": [
+        {
+          "label": "Rephrase in shorter, simpler words and try Lingo once more",
+          "goto": "p2-retry"
+        },
+        {
+          "label": "Keep repeating the same question",
+          "goto": "p2-repeat"
+        },
+        {
+          "label": "Stop and call a professional interpreter",
+          "goto": "p2-escalate"
         }
       ]
     },
     {
-      "id": "demo-quiz-1",
-      "type": "question",
-      "bg": "images/bg-reception.png",
-      "overlay": 0.5,
-      "menuTitle": "Knowledge Check",
-      "question": "Mr. James raises his voice at the front desk. What's the strongest first move?",
-      "mode": "single",
-      "options": [
+      "id": "p2-retry",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0.25,
+      "ariaLabel": "Lingo translation, Giorgi Beridze",
+      "elements": [
         {
-          "label": "Explain the hospital's visitor policy immediately"
+          "id": "patient",
+          "type": "image",
+          "src": "images/patients/giorgi-angry.png",
+          "alt": "Giorgi Beridze, angry",
+          "x": 12,
+          "y": 30,
+          "w": 24,
+          "enter": "fade"
         },
         {
-          "label": "Acknowledge his frustration before anything else"
+          "id": "lingo-phone",
+          "type": "image",
+          "src": "images/Lingo (PT to Nurse).png",
+          "alt": "The Lingo app, Patient to Nurse mode",
+          "x": 58,
+          "y": 4,
+          "w": 24,
+          "enter": "slide-up",
+          "delay": 0.2
         },
         {
-          "label": "Ask him to lower his voice"
-        },
-        {
-          "label": "Call your supervisor"
+          "id": "lingo-text",
+          "type": "typewriter",
+          "content": "[PLACEHOLDER: Still garbled or off-topic after the retry]",
+          "style": "lingo",
+          "x": 60.6,
+          "y": 37,
+          "w": 19,
+          "enter": "none",
+          "delay": 0.9,
+          "speed": 28
         }
       ],
-      "correct": [
-        1
-      ],
-      "points": 10,
-      "attempts": 2,
-      "layers": [
+      "next": "p2-cue2"
+    },
+    {
+      "id": "p2-cue2",
+      "type": "choice",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0,
+      "character": "patient2",
+      "emotion": "angry",
+      "question": "Two attempts, and it's still not working. What do you do?",
+      "choices": [
         {
-          "id": "correct",
-          "modal": true,
-          "overlays": [
-            {
-              "id": "fb-head",
-              "type": "text",
-              "style": "heading",
-              "x": "30%",
-              "y": "34%",
-              "w": "40%",
-              "text": "Exactly right.",
-              "bgColor": "#ffffff",
-              "borderRadius": 12
-            },
-            {
-              "id": "fb-body",
-              "type": "text",
-              "style": "body",
-              "x": "30%",
-              "y": "44%",
-              "w": "40%",
-              "text": "Acknowledgment de-escalates. Policy can wait until he feels heard.",
-              "bgColor": "#ffffff",
-              "borderRadius": 12
-            }
-          ],
-          "elements": [
-            {
-              "id": "fb-next",
-              "type": "button",
-              "label": "Continue",
-              "x": 42,
-              "y": 60,
-              "goto": "demo-quiz-2"
-            }
-          ]
+          "label": "Escalate to a professional interpreter",
+          "goto": "p2-escalate"
         },
         {
-          "id": "tryAgain",
-          "modal": true,
-          "overlays": [
-            {
-              "id": "fb-ta",
-              "type": "text",
-              "style": "body",
-              "x": "32%",
-              "y": "42%",
-              "w": "36%",
-              "text": "Not quite — think about what he needs FIRST. One more try.",
-              "bgColor": "#ffffff",
-              "borderRadius": 12
-            }
-          ]
-        },
-        {
-          "id": "incorrect",
-          "modal": true,
-          "overlays": [
-            {
-              "id": "fb-inc",
-              "type": "text",
-              "style": "body",
-              "x": "30%",
-              "y": "42%",
-              "w": "40%",
-              "text": "The strongest first move is acknowledging his frustration — connection before correction.",
-              "bgColor": "#ffffff",
-              "borderRadius": 12
-            }
-          ],
-          "elements": [
-            {
-              "id": "fb-next2",
-              "type": "button",
-              "label": "Continue",
-              "x": 42,
-              "y": 58,
-              "goto": "demo-quiz-2"
-            }
-          ]
+          "label": "Try a third time; it'll probably work",
+          "goto": "p2-repeat"
         }
       ]
     },
     {
-      "id": "demo-quiz-2",
+      "id": "p2-repeat",
+      "type": "info",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0.72,
+      "heading": "The tool isn't working.",
+      "text": "[PLACEHOLDER: Feedback: recognize when confusion is happening and switch to a human interpreter (Action Map).]",
+      "ctaLabel": "Continue",
+      "next": "p2-cue2"
+    },
+    {
+      "id": "p2-path-interp",
+      "type": "info",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0.72,
+      "heading": "Right call.",
+      "text": "[PLACEHOLDER: Feedback: new chest pain is a medical decision, and possibly an emergency, so a human interpreter is warranted from the start. Note what Lingo would have missed.]",
+      "ctaLabel": "Continue",
+      "next": "p2-escalate"
+    },
+    {
+      "id": "p2-path-gesture",
+      "type": "info",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0.72,
+      "heading": "Risky.",
+      "text": "[PLACEHOLDER: Feedback on gestures.]",
+      "ctaLabel": "Continue",
+      "next": "p2-decide"
+    },
+    {
+      "id": "p2-escalate",
+      "type": "dialogue",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0,
+      "character": "patient2",
+      "emotion": "relieved",
+      "bubblePointer": "right",
+      "text": "[PLACEHOLDER: The interpreter joins by phone or video. Through them Giorgi says: “It feels like my heart is being squeezed by a fist.” Lingo had flattened that to “chest pressure.”]",
+      "ctaLabel": "Continue",
+      "next": "p2-doc"
+    },
+    {
+      "id": "p2-doc",
       "type": "question",
-      "bg": "images/bg-reception.png",
-      "overlay": 0.5,
-      "question": "Which of these help rebuild trust after a tense exchange? (Choose all that apply)",
       "mode": "multiple",
+      "bg": "images/Desk Setting.png",
+      "bgDecorative": true,
+      "overlay": 0.5,
+      "menuTitle": "Document: Giorgi",
+      "question": "What should your note for Giorgi include? (Choose all that apply)",
       "options": [
         {
-          "label": "Following up later in the shift"
+          "label": "That Lingo was tried and why it failed"
         },
         {
-          "label": "Avoiding the patient's room"
+          "label": "When the interpreter was called"
         },
         {
-          "label": "Naming what went wrong without blame"
+          "label": "Interpreter ID or name"
         },
         {
-          "label": "Documenting the incident only"
+          "label": "[PLACEHOLDER: a distractor]"
         }
       ],
       "correct": [
         0,
+        1,
         2
       ],
       "points": 10,
-      "attempts": 1,
-      "next": "demo-drag"
+      "attempts": 2,
+      "next": "p3-scene"
     },
     {
-      "id": "demo-drag",
-      "type": "dragdrop",
-      "bg": "images/bg-reception.png",
+      "id": "p3-scene",
+      "bg": "images/Outside Hospital Room Setting.png",
+      "bgEffect": "ken-burns",
       "overlay": 0.55,
-      "menuTitle": "Sort the Responses",
-      "question": "Drag each response to the shift it belongs to.",
+      "bgDecorative": true,
+      "elements": [
+        {
+          "id": "time-stamp",
+          "type": "text",
+          "content": "2:40 PM — Room 305 · Fatima Al-Hassan, 58",
+          "style": "label",
+          "x": 7,
+          "y": 11,
+          "enter": "slide-left",
+          "delay": 0.2
+        },
+        {
+          "id": "scene-body",
+          "type": "text",
+          "content": "[PLACEHOLDER: Scene setup: Fatima is going home with complicated diabetes instructions and several medications, and Ramadan fasting is coming up. Her son speaks English but works nights, so he isn't here.]",
+          "style": "body",
+          "x": 7,
+          "y": 22,
+          "w": 55,
+          "enter": "fade",
+          "delay": 0.6
+        }
+      ],
+      "next": "p3-meet",
+      "menuTitle": "Fatima Al-Hassan"
+    },
+    {
+      "id": "p3-meet",
+      "type": "dialogue",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0,
+      "character": "patient3",
+      "emotion": "confused",
+      "bubblePointer": "right",
+      "text": "[PLACEHOLDER: Fatima's line, in her (invented) language. She has questions about the discharge.]",
+      "ctaLabel": "Continue",
+      "next": "p3-animated"
+    },
+    {
+      "id": "p3-animated",
+      "type": "dialogue",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0,
+      "character": "patient3",
+      "emotion": "animated",
+      "bubblePointer": "right",
+      "text": "[PLACEHOLDER: Fatima asks how to take her medications while fasting for Ramadan.]",
+      "ctaLabel": "Continue",
+      "next": "p3-decide",
+      "keepLayer": false
+    },
+    {
+      "id": "p3-decide",
+      "type": "choice",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0,
+      "character": "patient3",
+      "emotion": "animated",
+      "question": "Fatima's discharge has many parts. How do you handle the communication?",
+      "choices": [
+        {
+          "label": "[PLACEHOLDER: best answer: interpreter for medications and fasting plan; Lingo for appointment times and pharmacy location]",
+          "goto": "p3-good"
+        },
+        {
+          "label": "[PLACEHOLDER: plausible but flawed, e.g. wait and have her son explain it tonight]",
+          "goto": "p3-flawed"
+        },
+        {
+          "label": "[PLACEHOLDER: unsafe option]",
+          "goto": "p3-unsafe"
+        }
+      ]
+    },
+    {
+      "id": "p3-good",
+      "type": "info",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0.72,
+      "heading": "Sound judgment.",
+      "text": "[PLACEHOLDER: Feedback: medication and fasting instructions are life-altering, so they need a human interpreter. Appointment times and the pharmacy location are routine, so Lingo with verification is fine. Family members shouldn't serve as medical interpreters.]",
+      "ctaLabel": "Continue",
+      "next": "p3-doc"
+    },
+    {
+      "id": "p3-flawed",
+      "type": "info",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0.72,
+      "heading": "Close.",
+      "text": "[PLACEHOLDER: Feedback.]",
+      "ctaLabel": "Continue",
+      "next": "p3-decide"
+    },
+    {
+      "id": "p3-unsafe",
+      "type": "info",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0.72,
+      "heading": "Unsafe.",
+      "text": "[PLACEHOLDER: Feedback.]",
+      "ctaLabel": "Continue",
+      "next": "p3-decide"
+    },
+    {
+      "id": "p3-doc",
+      "type": "dragdrop",
+      "bg": "images/Desk Setting.png",
+      "bgDecorative": true,
+      "overlay": 0.55,
+      "menuTitle": "Sort: Lingo or Interpreter",
+      "question": "Sort each part of Fatima's discharge.",
       "targets": [
         {
-          "id": "t-esc",
-          "label": "Escalates",
+          "id": "t-lingo",
+          "label": "Lingo (with verification)",
           "x": "8%",
           "y": "30%",
           "w": "38%",
           "h": "44%"
         },
         {
-          "id": "t-de",
-          "label": "De-escalates",
+          "id": "t-human",
+          "label": "Professional interpreter",
           "x": "54%",
           "y": "30%",
           "w": "38%",
@@ -476,72 +970,131 @@
       "items": [
         {
           "id": "i-1",
-          "label": "“Calm down, sir.”",
-          "x": "10%",
+          "label": "Follow-up appointment time",
+          "x": "6%",
           "y": "12%",
-          "target": "t-esc"
+          "target": "t-lingo"
         },
         {
           "id": "i-2",
-          "label": "“I hear you — tell me more.”",
-          "x": "40%",
+          "label": "Insulin dosing during Ramadan fasting",
+          "x": "30%",
           "y": "12%",
-          "target": "t-de"
+          "target": "t-human"
         },
         {
           "id": "i-3",
-          "label": "“That's just the policy.”",
-          "x": "70%",
+          "label": "How to take each new medication",
+          "x": "64%",
           "y": "12%",
-          "target": "t-esc"
+          "target": "t-human"
+        },
+        {
+          "id": "i-4",
+          "label": "Where the pharmacy is",
+          "x": "18%",
+          "y": "80%",
+          "target": "t-lingo"
+        },
+        {
+          "id": "i-5",
+          "label": "Signs of low blood sugar to watch for",
+          "x": "55%",
+          "y": "80%",
+          "target": "t-human"
         }
       ],
       "points": 10,
       "attempts": 2,
-      "next": "demo-text"
+      "next": "desk-end"
     },
     {
-      "id": "demo-text",
+      "id": "desk-end",
+      "bg": "images/Desk Setting.png",
+      "overlay": 0.15,
+      "menuTitle": "End of Shift",
+      "bgAlt": "Your nursing station desk: a computer, a phone, and paperwork.",
+      "elements": [
+        {
+          "id": "time-stamp",
+          "type": "text",
+          "content": "7:00 PM — End of shift",
+          "style": "label",
+          "x": 5,
+          "y": 6,
+          "enter": "slide-left"
+        },
+        {
+          "id": "desk-hint",
+          "type": "text",
+          "content": "Explore your desk, then continue.",
+          "style": "body",
+          "x": 5,
+          "y": 14,
+          "w": 40,
+          "enter": "fade",
+          "delay": 0.4
+        }
+      ],
+      "hotspots": [
+        {
+          "id": "hs-lingo",
+          "label": "Lingo tablet",
+          "tooltip": "Lingo tablet",
+          "x": "60%",
+          "y": "60%",
+          "w": "28%",
+          "h": "26%",
+          "popup": {
+            "heading": "Lingo",
+            "text": "[PLACEHOLDER: A look back at how you used Lingo today.]"
+          }
+        }
+      ],
+      "next": "create-task"
+    },
+    {
+      "id": "create-task",
       "type": "question",
       "mode": "text",
-      "bg": "images/bg-reception.png",
+      "bg": "images/Desk Setting.png",
+      "bgDecorative": true,
       "overlay": 0.5,
-      "question": "In one word: what does Mr. James need before information?",
-      "placeholder": "one word…",
-      "answers": [
-        "acknowledgment",
-        "acknowledgement",
-        "empathy",
-        "validation",
-        "to be heard"
-      ],
-      "saveTo": "learnerAnswer",
-      "points": 10,
-      "attempts": 2,
-      "next": "demo-results"
+      "menuTitle": "Create",
+      "question": "[PLACEHOLDER: The 'Create' task at the top of Bloom's taxonomy, e.g. write a one-sentence, plain-language instruction for Lingo to translate well.]",
+      "placeholder": "Type here…",
+      "answers": [],
+      "saveTo": "learnerSentence",
+      "points": 0,
+      "attempts": 1,
+      "next": "clara-close"
     },
     {
-      "id": "demo-results",
+      "id": "clara-close",
+      "type": "dialogue",
+      "bg": "images/Desk Setting.png",
+      "bgDecorative": true,
+      "overlay": 0,
+      "character": "clara",
+      "emotion": "happy",
+      "bubblePointer": "right",
+      "text": "[PLACEHOLDER: Clara wraps up the shift and recaps the three questions.]",
+      "ctaLabel": "Continue",
+      "next": "results"
+    },
+    {
+      "id": "results",
       "type": "results",
       "bg": "images/bg-reception.png",
+      "bgDecorative": true,
       "overlay": 0.55,
       "menuTitle": "Results",
-      "heading": "Knowledge Check Results",
+      "heading": "Shift Complete",
       "passingScore": 70,
-      "text": "Nice work, %learnerName%. Your responses shape how the rest of the shift unfolds.",
-      "retrySlide": "demo-quiz-1",
-      "retryLabel": "Retake the check",
+      "text": "[PLACEHOLDER: Closing message.]",
+      "retrySlide": "p1-doc",
+      "retryLabel": "Review the checks",
       "next": "intro"
     }
-  ],
-  "player": {
-    "menu": true,
-    "prevNext": true,
-    "menuAll": false
-  },
-  "resume": "prompt",
-  "variables": {
-    "learnerName": "Colleague",
-    "empathyChoices": 0
-  }
+  ]
 }

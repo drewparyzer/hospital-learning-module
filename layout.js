@@ -44,6 +44,7 @@ class LayoutEditor {
     this.initTriggerPanel();
 
     document.getElementById('layout-export')?.addEventListener('click', () => this.exportJSON());
+    document.getElementById('lp-play-btn')?.addEventListener('click', () => this.playFromHere());
     document.getElementById('layout-clear')?.addEventListener('click', () => {
       if (!confirm('Clear all saved layout changes? This cannot be undone.')) return;
       localStorage.removeItem('hlm_layout');
@@ -1383,6 +1384,24 @@ class LayoutEditor {
       const s = localStorage.getItem('hlm_layout');
       return s ? JSON.parse(s) : {};
     } catch(e) { return {}; }
+  }
+
+  // ─── Play from here (preview) ──────────────────────────────────────────────
+
+  /** Open the player at the current slide in a reusable preview tab. The
+   *  module as currently edited (including unexported changes) is handed
+   *  over through localStorage, so the preview matches what you see here. */
+  playFromHere() {
+    const id = this.currentSlide?.id;
+    if (!id) return;
+    try {
+      localStorage.setItem('hlm_preview_module', JSON.stringify(this.engine.module));
+    } catch (e) {
+      console.warn('Preview: could not stash edited module, playing saved module.json', e);
+    }
+    const url = `${location.pathname}?preview=1&slide=${encodeURIComponent(id)}`;
+    const win = window.open(url, 'hlm-preview');
+    win?.focus();
   }
 
   // ─── Export ────────────────────────────────────────────────────────────────

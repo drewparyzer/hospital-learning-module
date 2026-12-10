@@ -10,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = __dirname;
-const EXCLUDE = new Set(['dist', '.git', 'node_modules', 'test-engine.js', 'package-scorm.js', 'SCHEMA.md', 'a11y-check.js']);
+const EXCLUDE = new Set(['dist', '.git', 'node_modules', 'test-engine.js', 'package-scorm.js', 'SCHEMA.md', 'a11y-check.js', 'demo-module.json', 'DESIGN.md']);
 
 // ── Collect files ─────────────────────────────────────────────────────────────
 function collect(dir, base = '') {

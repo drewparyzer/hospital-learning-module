@@ -32,9 +32,19 @@ class LearningEngine {
 
   async init() {
     try {
-      const r = await fetch('module.json');
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      this.module = await r.json();
+      // Preview tab opened by the editor's ▶ Play button: use the edited module.
+      const params = new URLSearchParams(location.search);
+      const stashed = params.has('preview') ? localStorage.getItem('hlm_preview_module') : null;
+      if (stashed) {
+        this.module = JSON.parse(stashed);
+        this.isPreview = true;
+      } else {
+        // ?module=demo loads demo-module.json (the feature showcase); default module.json.
+        const alt = (params.get('module') || '').replace(/[^a-z0-9-]/gi, '');
+        const r = await fetch(alt ? `${alt}-module.json` : 'module.json', { cache: 'no-cache' });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        this.module = await r.json();
+      }
     } catch (e) {
       document.body.innerHTML = `<div class="load-error">Cannot load module.json — open via a local server, not file://<code>${e.message}</code></div>`;
       return;
@@ -70,6 +80,7 @@ class LearningEngine {
         if (this.ddPicked) { this.ddCancel?.(); return; }
         if (this.closeTopDialog()) return;
         if (document.getElementById('chrome-sidebar')?.classList.contains('open')) { this.setMenuOpen(false); return; }
+        if (this.isPreview) { this.exitPreview(); return; }
       }
       if (this.layoutMode) return;
       // Space/ArrowRight advance the slide, but never steal keys from a control
@@ -95,6 +106,7 @@ class LearningEngine {
       window._layout.init();
     } else {
       this.initChrome();
+      if (this.isPreview) this.initPreviewBar();
     }
 
     // Deep link (?slide=id) → resume prompt → start slide.
@@ -1114,7 +1126,8 @@ class LearningEngine {
       const left = maxAttempts - attempts;
       this.announce(`Not quite. Try again. ${left} ${left === 1 ? 'try' : 'tries'} left.`);
     } else {
-      this.announce(correct ? 'Correct.' : 'Incorrect.');
+      const open = slide.mode === 'text' && !(slide.answers || []).length;
+      this.announce(open ? 'Response saved.' : correct ? 'Correct.' : 'Incorrect.');
       if (slide.next) this.goTo(slide.next);
     }
     if (!this.layoutMode) this.fireTriggers(slide, correct ? 'correct' : 'incorrect');
@@ -1124,6 +1137,7 @@ class LearningEngine {
   /** Text-entry match: trimmed, case-insensitive, whitespace-collapsed. */
   textMatches(slide, input) {
     const norm = v => String(v).trim().toLowerCase().replace(/\s+/g, ' ');
+    if (!(slide.answers || []).length) return norm(input) !== '';   // open response: anything typed counts
     return (slide.answers || []).some(a => norm(a) === norm(input));
   }
 
@@ -1487,6 +1501,7 @@ class LearningEngine {
   storageKey() { return `hlm-progress:${this.module.title || 'module'}`; }
 
   persistProgress() {
+    if (this.isPreview) return;   // previews never overwrite a learner's saved progress
     try {
       localStorage.setItem(this.storageKey(), JSON.stringify({
         at: this.current?.id,
@@ -1569,6 +1584,36 @@ class LearningEngine {
       if (cue !== last) { last = cue; show(cue?.text || ''); }
     });
     audio.addEventListener('ended', () => show(''));
+  }
+
+  // ─── Preview mode (opened by the editor's ▶ Play button) ───────────────────
+
+  initPreviewBar() {
+    document.body.classList.add('preview-mode');
+    const bar = this.el('div', '', { id: 'preview-bar', role: 'region', 'aria-label': 'Preview controls' });
+    const tag = this.el('span', 'preview-tag');
+    tag.textContent = 'Preview';
+    const restart = this.el('button', 'preview-restart', { title: 'Replay from the slide you started on' });
+    restart.textContent = '↺ Restart';
+    restart.addEventListener('click', () => location.reload());
+    const stop = this.el('button', 'preview-stop', { title: 'Stop the preview and go back to the editor (Esc)' });
+    stop.textContent = '■ Stop preview (Esc)';
+    stop.addEventListener('click', () => this.exitPreview());
+    bar.append(tag, restart, stop);
+    document.body.appendChild(bar);
+  }
+
+  /** Stop the preview: close this tab (the editor tab underneath comes back).
+   *  If the browser won't let the tab close (it wasn't opened by the editor),
+   *  open the editor here at the slide being previewed. */
+  exitPreview() {
+    this.stopAudio();
+    this.timers.forEach(t => clearTimeout(t));
+    try { window.opener?.focus(); } catch { /* cross-tab focus may be blocked */ }
+    window.close();
+    setTimeout(() => {
+      if (!window.closed) location.href = `${location.pathname}?layout&slide=${encodeURIComponent(this.current?.id || '')}`;
+    }, 150);
   }
 
   // ─── Accessibility helpers ─────────────────────────────────────────────────
