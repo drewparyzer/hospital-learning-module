@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&family=Playfair+Display:ital,wght@0,700;1,700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="studio.css">
 </head>
 <body>
 
@@ -21,6 +22,7 @@
     <button id="chrome-cc" title="Captions" aria-label="Captions" aria-pressed="true">CC</button>
     <button id="chrome-prev" title="Back" aria-label="Previous slide">‹</button>
     <button id="chrome-next" title="Next" aria-label="Next slide">›</button>
+    <button id="chrome-edit" class="hidden" title="Open this slide in the editor" aria-label="Open this slide in the editor">✎ Edit</button>
   </div>
   <nav id="chrome-sidebar" aria-label="Course menu"><ul id="chrome-menu-list"></ul></nav>
 
@@ -106,7 +108,7 @@
         </select>
       </div>
       <div class="lp-tc-row" style="align-items:center;gap:6px;margin-top:6px">
-        <span class="lp-tc-label" style="flex-shrink:0">BG fade</span>
+        <span class="lp-tc-label" style="flex-shrink:0">Dim picture</span>
         <input id="lp-overlay-slider" type="range" min="0" max="1" step="0.05" value="0" style="flex:1;cursor:pointer">
         <span id="lp-overlay-val" style="min-width:26px;text-align:right;font-size:10px;color:#a0b0cc">0%</span>
       </div>
@@ -217,6 +219,12 @@
         <span class="lp-tc-label">Links to</span>
         <select id="lp-btn-goto" class="lp-select"></select>
       </div>
+      <div class="lp-wiring-row">
+        <span class="lp-tc-label">Align in box</span>
+        <button class="tc-btn lp-btn-align" data-align="left"   title="Left side of the box">Left</button>
+        <button class="tc-btn lp-btn-align" data-align="center" title="Centered in the box">Center</button>
+        <button class="tc-btn lp-btn-align" data-align="right"  title="Right side of the box">Right</button>
+      </div>
       <div class="lp-wiring-row" id="lp-choice-score-row" style="display:none">
         <span class="lp-tc-label">Score Δ</span>
         <input id="lp-choice-score" class="lp-select" type="number" step="1" placeholder="0">
@@ -284,7 +292,9 @@
       <button id="layout-redo" disabled>Redo &#8631;</button>
     </div>
     <div class="lp-actions">
-      <button id="layout-export">Export module.json</button>
+      <button id="layout-save" title="Write your changes to module.json (Ctrl+S)">Save to module.json</button>
+      <div id="layout-save-status" class="lp-save-status" role="status" aria-live="polite"></div>
+      <button id="layout-export" title="Download a copy of the module to your Downloads folder">Download a copy</button>
       <button id="layout-clear"  class="lp-danger">Clear changes</button>
     </div>
 
@@ -319,6 +329,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
   <script src="scorm.js"></script>
   <script src="engine.js"></script>
+  <script src="studio.js"></script>
   <script src="layout.js"></script>
 </body>
 </html>

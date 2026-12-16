@@ -139,6 +139,25 @@ Conditions: `{ "var": "empathyChoices", "op": ">=", "value": 2 }` — ops
 `choice` slide options may also carry `"do": [ …actions… ]` alongside
 `score`/`goto`.
 
+## Conditional elements, extra classes, button actions
+
+- **`showIf`**: `[{var, op, value}]` (ANDed, same ops as action `if`) on any element (slide or layer) or hotspot. In play mode the object is hidden while the conditions are false and re-checked whenever a variable changes. In the layout editor it is always shown, with a dotted outline and a tooltip listing the conditions.
+- **`className`**: extra CSS classes for an element, e.g. `"good"` / `"warn"` on `screen-row` text.
+- **Buttons** (`type: "button"`) accept `onClick` action lists (run on the real `<button>`), as well as the older `goto`.
+
+The desk hub (`desk-0`, `desk-1`, `desk-2`, `desk-end`) is built from these: the computer screen is text elements (`screen-bar`, `screen-label`, `screen-card`, `screen-item`), the notepad / Lingo / Clara call / history views are modal layers, and the history rows use `showIf` on the variables the patient choices set (`p1_method`, `p1_check`, `p2_method`, `p2_cue`, `p3_plan`; first choice only). `called_desk0` drives the auto-ring: on the first desk, "See patient" shows the non-modal `ringing` layer until the phone has been picked up.
+
+## Motion helpers
+
+- `slide.bgEffect: "push-in"` + `slide.bgZoom: {x, y, scale, duration, ease}`: timed zoom toward a point of the background (x/y in %). Used on `p1-scene` (walk to the door), paired with an `afterDelay` goto.
+- Element `enter: "fly-left"`: flies in from off-stage left (default 1.1 s).
+- Element `hold: true`: on a same-background move, if the previous slide had an element with the same id it stays on screen (no fade, no entrance); only its picture/text swaps. Used for the patient and the Lingo tablet.
+- Element `animDelay`: seconds before a CSS-animated style (e.g. `speech-pop`) starts. `className: "tail-right"` flips the speech bubble's tail.
+
+## Fade length
+
+`slide.fadeDuration`: total seconds (0.2–5) for the fade *into* this slide, split 45% out / 55% in. Applies to the automatic background-change fade and to `fadeColor` fades. Editor: Transitions tab → Length (s); empty = default (about 0.7 s automatic, 0.8 s colored).
+
 ## Slide layers
 
 ```jsonc

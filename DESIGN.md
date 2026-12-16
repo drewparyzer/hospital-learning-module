@@ -45,11 +45,13 @@ Magnus Health (fictional) is rolling out **Lingo** (fictional), an AI live-trans
 
 ## Structure: one shift, three patients
 
-The desk is the hub between patients and changes as the shift goes on (no Lingo → Lingo tablet on the desk). Each patient climbs Bloom's taxonomy:
+The desk is the hub between patients (`desk-0` before Elena, `desk-1` before Giorgi, `desk-2` before Fatima, `desk-end`). Background `Desk Setting (full).png` has the computer, phone, notepad and Lingo tablet. Computer: next patient + reason for admission, and clickable results for earlier patients based on what the learner chose. Notepad: running notes, starting with the general Lingo guidelines. Lingo tablet: opens the device (modes switch; interface still in development). Phone: calls Clara for advice about the next patient (only at the desk; it rings by itself on the first visit if the learner tries to leave without calling). Drew, 12/12.
+
+**Elena (P1) flow, Drew 12/12** (`p1-scene` → `p1-open` → `p1-reply-1` → `p1-reply-iv` → `p1-reply-thanks` → `p1-eval` → `desk-1`; side paths `p1-reply-dismiss` (options return minus "You are fine") and `p1-interp` → `p1-eval` with RETRY back to `p1-scene`). Elena's answers appear in the Lingo tablet after a speech bubble pops from her mouth. `p1_result` = success | interpreter drives the evaluation text on the desk computer and in the desk history. The old P1 slides (meet, method choice, verify, documentation quiz) were removed. Each patient climbs Bloom's taxonomy:
 
 | Beat | Bloom's level | Scenario (Ideation Doc) | Slides |
 |---|---|---|---|
-| Opening | Remember | Clara orients you; Lingo arrives | `intro` → `clara-lingo` (desk hub `desk-0`) |
+| Opening | Remember | Clara orients you; Lingo arrives | `intro` → desk hub `desk-0` (Clara's Lingo intro is the first phone call) |
 | Elena | Understand / Apply | IV-site pain question: Lingo works, verify, document | `p1-*` |
 | Giorgi | Apply / Analyze | Chest pain: Lingo flattens meaning, answers stop matching; escalate; document | `p2-*` |
 | Fatima | Evaluate | Diabetes discharge + Ramadan fasting: sort Lingo vs. interpreter | `p3-*` |

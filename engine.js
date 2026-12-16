@@ -62,6 +62,10 @@ class LearningEngine {
 
     this.scaleStage();
     window.addEventListener('resize', () => this.scaleStage());
+    // Belt and braces: if anything scrolls the stage, snap it back.
+    const stageEl = document.getElementById('stage');
+    stageEl?.addEventListener('scroll', () => { stageEl.scrollTop = 0; stageEl.scrollLeft = 0; });
+    document.getElementById('stage-wrap')?.addEventListener('scroll', e => { e.currentTarget.scrollTop = 0; e.currentTarget.scrollLeft = 0; });
     window.addEventListener('beforeunload', () => { this.persistProgress(); this.scorm?.finish(); });
 
     // Accessibility: reduced motion makes every animation near-instant.
@@ -124,11 +128,16 @@ class LearningEngine {
   // ─── Stage scaling ─────────────────────────────────────────────────────────
 
   scaleStage() {
+    // In the editor the Storyline-style shell owns the stage's size and zoom.
+    if (this.layoutMode && window._studio) return window._studio.scaleStage();
     const hudEl   = document.getElementById('hud');
     const hudH    = (hudEl && !hudEl.classList.contains('hidden')) ? hudEl.offsetHeight : 0;
     const panelW  = this.layoutMode ? 280 : 0;
     const availW  = window.innerWidth  - panelW;
-    const availH  = window.innerHeight - hudH;
+    // The player bar sits above the stage (the wrap is pushed down by its height).
+    const chromeEl = document.getElementById('player-chrome');
+    const chromeH = (!this.layoutMode && chromeEl && !chromeEl.classList.contains('hidden')) ? chromeEl.offsetHeight : 0;
+    const availH  = window.innerHeight - hudH - chromeH;
     const scale   = Math.min(availW / STAGE_W, availH / STAGE_H);
 
     const stage   = document.getElementById('stage');
@@ -138,9 +147,14 @@ class LearningEngine {
 
     stage.style.transform       = `scale(${scale})`;
     stage.style.transformOrigin = 'top left';
-    wrap.style.paddingLeft      = Math.max(0, Math.round((availW - scaledW) / 2)) + 'px';
-    wrap.style.paddingTop       = hudH + 'px';
-    wrap.style.height           = (hudH + scaledH) + 'px';
+    // #stage is absolutely positioned, so center it with left/top (padding has no effect on it).
+    const padX = Math.max(0, Math.round((availW - scaledW) / 2));
+    const padY = Math.max(0, Math.round((availH - scaledH) / 2));
+    stage.style.left            = padX + 'px';
+    stage.style.top             = (hudH + padY) + 'px';
+    wrap.style.paddingLeft      = '0px';
+    wrap.style.paddingTop       = '0px';
+    wrap.style.height           = (hudH + padY * 2 + scaledH) + 'px';
   }
 
   // ─── Navigation ────────────────────────────────────────────────────────────
@@ -171,8 +185,17 @@ class LearningEngine {
     };
 
     const color = opts.fadeColor || slide.fadeColor;
+    const prev  = this.prevSlide;
+    // slide.fadeDuration = total seconds (out + in); split 45% out / 55% in.
+    const fd = Number(slide.fadeDuration) > 0 ? Number(slide.fadeDuration) : null;
+    const outD = fd ? fd * 0.45 : undefined, inD = fd ? fd * 0.55 : undefined;
     if (color) {
-      this.fadeToColor(color, render);
+      this.fadeToColor(color, render, outD, inD);
+    } else if (!this.layoutMode && prev && !slide.keepLayer && slide.transition !== 'none' && this.backgroundChanges(prev, slide)
+               && this.module.player?.fade !== false) {
+      // Default transition when the background changes: a quick, soft fade
+      // through dark. (Same-background moves already cross-fade their content.)
+      this.fadeToColor(this.module.player?.fadeColor || '#1a1a2e', render, outD ?? 0.28, inD ?? 0.38);
     } else {
       render();
     }
@@ -180,13 +203,19 @@ class LearningEngine {
 
   // ─── Transitions ───────────────────────────────────────────────────────────
 
-  fadeToColor(color, callback) {
+  backgroundChanges(a, b) {
+    return (a.bg || '') !== (b.bg || '') || (a.bgColor || '') !== (b.bgColor || '');
+  }
+
+  fadeToColor(color, callback, outDur = 0.35, inDur = 0.45) {
     const ov = document.getElementById('transition-overlay');
+    // A new navigation mid-fade replaces the old one (its render is skipped).
+    this.fadeTl?.kill();
     ov.style.background = color;
-    gsap.timeline()
-      .to(ov, { opacity: 1, duration: 0.35, ease: 'power2.inOut' })
+    this.fadeTl = gsap.timeline()
+      .to(ov, { opacity: 1, duration: outDur, ease: 'power2.inOut' })
       .call(callback)
-      .to(ov, { opacity: 0, duration: 0.45, ease: 'power2.inOut', delay: 0.08 });
+      .to(ov, { opacity: 0, duration: inDur, ease: 'power2.inOut', delay: 0.06 });
   }
 
   // ─── HUD / Score ───────────────────────────────────────────────────────────
@@ -234,7 +263,9 @@ class LearningEngine {
 
   renderSlide(slide) {
     const meterTypes = ['dialogue', 'choice'];
-    if (meterTypes.includes(slide.type) || slide.showMeter) {
+    // module.meter.show === false turns the happy/angry meter off module-wide.
+    const meterOn = this.module.meter?.show !== false;
+    if (meterOn && (meterTypes.includes(slide.type) || slide.showMeter)) {
       this.showHUD();
     } else {
       this.hideHUD();
@@ -251,9 +282,14 @@ class LearningEngine {
       bg.style.backgroundColor = slide.bgColor || '';
       ov.style.opacity = slide.overlay ?? 0;
       gsap.killTweensOf(bg);
-      gsap.set(bg, { scale: 1, x: 0, y: 0 });
+      gsap.set(bg, { scale: 1, x: 0, y: 0, transformOrigin: '50% 50%' });
       if (slide.bgEffect === 'ken-burns' && !this.reduceMotion) {
         gsap.to(bg, { scale: 1.1, x: '-2%', duration: 14, ease: 'none' });
+      } else if (slide.bgEffect === 'push-in' && !this.reduceMotion && !this.layoutMode) {
+        // Timed walk-in: zoom toward a point (slide.bgZoom = {x, y, scale, duration} in %, s).
+        const z = slide.bgZoom || {};
+        gsap.set(bg, { transformOrigin: `${z.x ?? 50}% ${z.y ?? 50}%` });
+        gsap.to(bg, { scale: z.scale ?? 2.4, duration: z.duration ?? 4, ease: z.ease ?? 'power1.in' });
       }
       // Background: described image (bgAlt) or decorative (hidden from screen readers).
       if (slide.bgAlt) {
@@ -296,15 +332,82 @@ class LearningEngine {
       if (Math.abs(newOv - curOv) > 0.01) {
         gsap.to(ov, { opacity: newOv, duration: 0.65, ease: 'power2.inOut', delay: 0.3 });
       }
+      // Elements marked `hold: true` that were already on screen (same id) stay put:
+      // a copy covers the cross-fade, and the new one appears without an entrance.
+      let ghost = null;
+      const held = new Set();
+      const heldPrev = new Map();   // id -> the outgoing element, for delayed reactions
+      // transition: 'snap' — nothing fades: the old slide stays exactly as it is
+      // until the switch, then the new one replaces it in a single frame.
+      const snap = slide.transition === 'snap' && !this.layoutMode;
+      if (snap) {
+        for (const d of slide.elements || []) {
+          if (!d.id) continue;
+          const old = [...layer.querySelectorAll(`.slide-element[data-id="${CSS.escape(d.id)}"]`)]
+            .sort((a, b) => parseFloat(getComputedStyle(b).opacity) - parseFloat(getComputedStyle(a).opacity))[0];
+          if (!old || parseFloat(getComputedStyle(old).opacity) < 0.05) continue;
+          // Same id on both slides: it's the same object, so no entrance.
+          if (d.hold || d.enter === 'none' || d.reactAfter) { held.add(d.id); heldPrev.set(d.id, old); }
+        }
+        gsap.killTweensOf(layer);
+        layer.innerHTML = '';
+        layer.style.opacity = '';
+        this._held = held;
+        this._heldPrev = heldPrev;
+        this.renderContent(slide, layer);
+        this._held = null;
+        this._heldPrev = null;
+        if (this.layoutMode && window._layout) window._layout.onSlideRendered(slide);
+        this.afterRender(slide);
+        this.prevSlide = slide;
+        this.updateIndicator(slide);
+        return;
+      }
+      if (!this.layoutMode) {
+        for (const d of slide.elements || []) {
+          if (!d.hold || !d.id) continue;
+          // If a reaction is still pending, two versions exist: carry over the visible one.
+          const old = [...layer.querySelectorAll(`.slide-element[data-id="${CSS.escape(d.id)}"]`)]
+            .sort((a, b) => parseFloat(getComputedStyle(b).opacity) - parseFloat(getComputedStyle(a).opacity))[0];
+          if (!old) continue;
+          if (!ghost) {
+            ghost = document.createElement('div');
+            ghost.className = layer.className + ' hold-ghost';
+            ghost.setAttribute('aria-hidden', 'true');
+            ghost.style.cssText = 'position:absolute;inset:0;pointer-events:none;';
+            layer.parentNode.insertBefore(ghost, layer.nextSibling);
+          }
+          const r = old.getBoundingClientRect();
+          const c = old.cloneNode(true);
+          c.style.opacity = getComputedStyle(old).opacity;
+          ghost.appendChild(c);
+          held.add(d.id);
+          heldPrev.set(d.id, old);
+        }
+      }
       gsap.to(layer, {
         opacity: 0, duration: 0.26,
         onComplete: () => {
           layer.innerHTML = '';
           layer.style.opacity = '';
+          this._held = held;
+          this._heldPrev = heldPrev;
           this.renderContent(slide, layer);
+          this._held = null;
+          this._heldPrev = null;
           if (this.layoutMode && window._layout) window._layout.onSlideRendered(slide);
           this.afterRender(slide);
-          gsap.from(layer, { opacity: 0, duration: 0.32 });
+          if (held.size) {
+            // Held elements are fully visible at once; everything else fades in.
+            gsap.set(layer, { opacity: 1 });
+            for (const n of layer.children) {
+              if (n.classList?.contains('slide-element') && held.has(n.dataset.id)) continue;
+              gsap.from(n, { opacity: 0, duration: 0.32 });
+            }
+          } else {
+            gsap.from(layer, { opacity: 0, duration: 0.32 });
+          }
+          ghost?.remove();
         }
       });
     }
@@ -380,6 +483,7 @@ class LearningEngine {
       lbl.textContent = hs.label || hs.id;
       el.appendChild(lbl);
 
+      if (hs.showIf) { el.dataset.showIf = JSON.stringify(hs.showIf); this.paintConditional(el); }
       const hasClickTrigger = (slide.triggers || []).some(t => t.on === `click:${hs.id}`);
       if (!this.layoutMode && (hs.popup || hs.onClick || hasClickTrigger)) {
         el.dataset.elId = hs.id;
@@ -633,7 +737,10 @@ class LearningEngine {
     const wrap = this.el('div', 'character-wrap', { 'data-editable': 'char', 'data-slide': slide.id });
     const pos  = slide._charPos || {};
     wrap.style.left   = pos.x      || '58%';
-    wrap.style.bottom = pos.bottom || '0';
+    // The layout editor saves a dragged character's position as y (top); honor
+    // it so the player matches the editor. Otherwise stand on the floor.
+    if (pos.y) { wrap.style.top = pos.y; wrap.style.bottom = ''; }
+    else wrap.style.bottom = pos.bottom || '0';
     if (pos.width) wrap.style.width = pos.width;
 
     const img = this.el('img', 'character-img');
@@ -663,28 +770,42 @@ class LearningEngine {
   // ─── Legacy / custom slides (elements array) ───────────────────────────────
 
   renderElements(slide, layer) {
+    const reactions = [];
     for (const def of slide.elements || []) {
       const el = this.makeEl(def);
       this.bindElementTriggers(el, def, slide);
       layer.appendChild(el);
       this.animateEl(el, def);
       if (this.layoutMode && window._layout) window._layout.makeLegacyDraggable(el, def, slide.id);
+      const prev = def.reactAfter && this._heldPrev?.get(def.id);
+      if (prev && !this.layoutMode && this.looksDifferent(prev, el)) reactions.push({ el, prev, def });
     }
+    for (const r of reactions) this.deferReaction(r.el, r.prev, r.def, layer);
 
     if (slide.choices?.length) {
       const wrap = this.el('div', 'legacy-choices');
+      const at = slide.choicesAt; // optional {x, y, w} in % — otherwise centered at the bottom
+      if (at) {
+        wrap.classList.add('choices-at');
+        wrap.style.left = `${at.x}%`; wrap.style.top = `${at.y}%`; wrap.style.bottom = 'auto';
+        if (at.w) wrap.style.width = `${at.w}%`;
+      }
       for (const c of slide.choices) {
         const btn = this.el('button', 'choice-btn');
-        btn.textContent = c.label;
+        this.setText(btn, c.label);
+        if (c.showIf) { btn.dataset.showIf = JSON.stringify(c.showIf); this.paintConditional(btn); }
         btn.addEventListener('click', () => {
+          if (this.layoutMode) return;
           if (c.score != null) this.updateScore(c.score);
-          this.goTo(c.goto);
+          if (c.do) this.runActions(c.do, slide);
+          if (c.goto) this.goTo(c.goto, { fadeColor: c.fadeColor });
         });
         wrap.appendChild(btn);
       }
       layer.appendChild(wrap);
-      gsap.set(wrap, { xPercent: -50, opacity: 0, y: 20 });
+      gsap.set(wrap, { xPercent: at ? 0 : -50, opacity: 0, y: 20 });
       gsap.to(wrap, { opacity: 1, y: 0, duration: 0.5, delay: slide.choiceDelay ?? 1.4, ease: 'power2.out' });
+      if (this.layoutMode && window._layout?.makeChoicesDraggable) window._layout.makeChoicesDraggable(wrap, slide);
     }
 
     if (slide.next) {
@@ -709,6 +830,9 @@ class LearningEngine {
     el.style.top  = `${def.y ?? 10}%`;
     if (def.w) el.style.width  = `${def.w}%`;
     if (def.h) el.style.height = `${def.h}%`;
+    if (def.animDelay != null) el.style.animationDelay = `${def.animDelay}s`;
+    // Per-element text styling set in the editor (alignment, size, color, bold…).
+    if (def.textStyle && typeof def.textStyle === 'object') Object.assign(el.style, def.textStyle);
 
     switch (def.type) {
       case 'text':
@@ -718,13 +842,18 @@ class LearningEngine {
       case 'typewriter':
         el.classList.add(`text-style-${def.style || 'chat'}`);
         // Screen readers get the whole line at once, not letter by letter.
-        el.innerHTML = `<span class="sr-only"></span><span class="tw-text" aria-hidden="true"></span><span class="cursor" aria-hidden="true">|</span>`;
+        // The whole line is laid out up front (the unrevealed part is invisible),
+        // so words never jump to the next line while typing.
+        el.innerHTML = `<span class="sr-only"></span><span class="tw-text" aria-hidden="true"><span class="tw-shown"></span><span class="cursor tw-cursor">|</span><span class="tw-rest"></span></span>`;
         el.querySelector('.sr-only').textContent = def.content || '';
+        el.querySelector('.tw-rest').textContent = def.content || '';
         break;
       case 'image': {
         const img = document.createElement('img');
         img.src = def.src || '';
         img.alt = def.alt || '';
+        // imgScaleX: squeeze/stretch the picture sideways (to match a sibling image's frame).
+        if (def.imgScaleX) img.style.transform = `scaleX(${def.imgScaleX})`;
         el.appendChild(img);
         break;
       }
@@ -732,23 +861,44 @@ class LearningEngine {
         const btn = document.createElement('button');
         btn.className = def.style === 'choice' ? 'choice-btn' : 'btn-primary';
         btn.textContent = def.label || '';
-        btn.addEventListener('click', () => { if (def.goto) this.goTo(def.goto); });
+        btn.addEventListener('click', () => { if (def.goto && !this.layoutMode) this.goTo(def.goto); });
         el.appendChild(btn);
         break;
       }
     }
+    if (def.className) el.classList.add(...String(def.className).split(/\s+/).filter(Boolean));
+    if (def.showIf) { el.dataset.showIf = JSON.stringify(def.showIf); this.paintConditional(el); }
     return el;
   }
 
+  /** showIf: [{var, op, value}] (ANDed). Hidden in play mode when false; outlined in layout mode. */
+  paintConditional(el) {
+    let conds;
+    try { conds = JSON.parse(el.dataset.showIf || '[]'); } catch { conds = []; }
+    if (this.layoutMode) { el.classList.add('cond-el'); el.title = 'Shown only when: ' + conds.map(c => `${c.var} ${c.op || '=='} ${c.value}`).join(' AND '); return; }
+    el.classList.toggle('cond-hidden', !conds.every(c => this.evalCondition(c)));
+  }
+
+  refreshConditional() {
+    document.querySelectorAll('[data-show-if]').forEach(el => this.paintConditional(el));
+  }
+
   animateEl(el, def) {
-    const enter = def.enter ?? 'fade';
+    let enter = def.enter ?? 'fade';
+    if (this._held?.has(def.id)) enter = 'none';
     const delay = def.delay  ?? 0;
     const dur   = def.duration ?? 0.65;
     const cx    = def.center ?? false;
 
     if (enter === 'none') {
       gsap.set(el, { opacity: 1, ...(cx ? { xPercent: -50 } : {}) });
-      if (def.type === 'typewriter') this.typewrite(el, def);
+      if (def.type === 'typewriter') {
+        // Honor the delay: the text starts typing after `delay` seconds.
+        if (delay > 0 && !this.layoutMode) {
+          const t = setTimeout(() => { if (el.isConnected) this.typewrite(el, def); }, delay * 1000);
+          this.timers?.push(t);
+        } else this.typewrite(el, def);
+      }
       return;
     }
 
@@ -759,35 +909,75 @@ class LearningEngine {
     if (enter === 'slide-down')  init.y     = -55;
     if (enter === 'zoom-in')     init.scale =  0.82;
     if (enter === 'zoom-out')    init.scale =  1.18;
+    if (enter === 'fly-left')  { init.x = -760; init.opacity = 1; }   // flies in from off-stage left
     gsap.set(el, init);
 
     const to = {
       opacity: 1, x: 0, y: 0, scale: 1,
       ...(cx ? { xPercent: -50 } : {}),
-      duration: dur, delay, ease: 'power2.out',
+      duration: enter === 'fly-left' ? (def.duration ?? 1.1) : dur, delay,
+      ease: enter === 'fly-left' ? 'power3.out' : 'power2.out',
     };
     if (def.type === 'typewriter') to.onComplete = () => this.typewrite(el, def);
     gsap.to(el, to);
   }
 
   typewrite(el, def) {
-    const span   = el.querySelector('.tw-text');
+    const shown  = el.querySelector('.tw-shown');
+    const rest   = el.querySelector('.tw-rest');
     const cursor = el.querySelector('.cursor');
     const text   = def.content || '';
+    const done = () => { el.dataset.twDone = '1'; el.dispatchEvent(new Event('tw-done')); };
+    if (!shown || !rest) return;
     if (this.reduceMotion) {
-      span.textContent = text;
+      shown.textContent = text; rest.textContent = '';
       if (cursor) cursor.style.opacity = 0;
+      done();
       return;
     }
     let i = 0;
     const tick = setInterval(() => {
+      if (!el.isConnected) { clearInterval(tick); return; }
       if (i < text.length) {
-        span.textContent += text[i++];
+        i++;
+        shown.textContent = text.slice(0, i);
+        rest.textContent  = text.slice(i);
       } else {
         clearInterval(tick);
+        done();
         setTimeout(() => cursor && gsap.to(cursor, { opacity: 0, duration: 0.3 }), 1100);
       }
     }, def.speed ?? 25);
+  }
+
+  // ─── Delayed reactions (e.g. a patient reacting once a line has appeared) ──
+
+  looksDifferent(a, b) {
+    const src = n => n.querySelector('img')?.getAttribute('src') || '';
+    return src(a) !== src(b) || a.style.left !== b.style.left || a.style.top !== b.style.top || a.style.width !== b.style.width;
+  }
+
+  /** Keep the previous slide's version of an element on screen until the
+   *  typewriter named by def.reactAfter finishes, then crossfade to the new one. */
+  deferReaction(el, prev, def, layer) {
+    prev.setAttribute('aria-hidden', 'true');
+    prev.classList.add('react-prev');
+    gsap.killTweensOf(prev);
+    gsap.set(prev, { opacity: 1 });
+    el.after(prev);
+    gsap.set(el, { opacity: 0 });
+    let fired = false;
+    const go = () => {
+      if (fired || !el.isConnected) return;
+      fired = true;
+      gsap.to(el,   { opacity: 1, duration: def.reactDuration ?? 0.45, ease: 'power1.inOut' });
+      gsap.to(prev, { opacity: 0, duration: def.reactDuration ?? 0.45, ease: 'power1.inOut', onComplete: () => prev.remove() });
+    };
+    const wait = (def.reactDelay ?? 0.3) * 1000;
+    const tw = layer.querySelector(`.slide-element[data-id="${CSS.escape(def.reactAfter)}"]`);
+    if (tw && !tw.dataset.twDone) tw.addEventListener('tw-done', () => this.timers.push(setTimeout(go, wait)), { once: true });
+    else this.timers.push(setTimeout(go, wait));
+    this.timers.push(setTimeout(go, 15000));   // safety net
   }
 
   // ─── Animations ────────────────────────────────────────────────────────────
@@ -801,6 +991,7 @@ class LearningEngine {
       case 'slide-up':    gsap.from(el, { y: 52,  opacity: 0, duration: dur, delay: d, ease }); break;
       case 'slide-down':  gsap.from(el, { y: -52, opacity: 0, duration: dur, delay: d, ease }); break;
       case 'slide-left':  gsap.from(el, { x: -72, opacity: 0, duration: dur, delay: d, ease }); break;
+      case 'fly-left':    gsap.from(el, { x: -720, duration: def.duration ?? 1.0, delay: d, ease: 'power3.out' }); break;
       case 'slide-right': gsap.from(el, { x: 72,  opacity: 0, duration: dur, delay: d, ease }); break;
       case 'zoom-in':     gsap.from(el, { scale: 0.86, opacity: 0, duration: dur, delay: d, ease: 'back.out(1.4)' }); break;
       case 'zoom-out':    gsap.from(el, { scale: 1.14, opacity: 0, duration: dur, delay: d, ease }); break;
@@ -823,6 +1014,7 @@ class LearningEngine {
   setVar(name, value) {
     this.vars[name] = value;
     this.refreshInterpolated();
+    this.refreshConditional();
   }
 
   /** Re-render live %var% text without rebuilding the slide. */
@@ -904,6 +1096,7 @@ class LearningEngine {
     this.hideLayer(layerId); // never double-stack the same layer
 
     const wrap = this.el('div', 'slide-layer-el', { 'data-layer-id': layerId });
+    if (def.className) wrap.classList.add(...String(def.className).split(/\s+/).filter(Boolean));
     if (def.modal) {
       wrap.classList.add('layer-modal');
       const scrim = this.el('div', 'layer-scrim');
@@ -979,7 +1172,14 @@ class LearningEngine {
     const saved = this.states[`${slide.id}:${def.id}`];
     if (saved) this.paintState(el, saved);
     const hasClick = (slide.triggers || []).some(t => t.on === `click:${def.id}`) || def.onClick;
-    if (hasClick && !this.layoutMode) {
+    const innerBtn = def.type === 'button' ? el.querySelector('button') : null;
+    if (hasClick && !this.layoutMode && innerBtn) {
+      // Buttons run their actions on the real <button> (no nested role=button wrapper).
+      innerBtn.addEventListener('click', () => {
+        if (def.onClick) this.runActions(def.onClick, slide);
+        this.fireTriggers(slide, `click:${def.id}`);
+      });
+    } else if (hasClick && !this.layoutMode) {
       el.classList.add('has-trigger');
       const label = def.label || def.alt || (el.textContent || '').trim() || def.id;
       this.makeActivatable(el, this.t(label), () => {
@@ -1437,6 +1637,17 @@ class LearningEngine {
         this.announce(this.captionsOn ? 'Captions on.' : 'Captions off.');
       });
     }
+    // Author shortcut back to the editor: only on a local dev server, never inside an LMS.
+    const editBtn = document.getElementById('chrome-edit');
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+    if (editBtn && local && window.parent === window && !this.layoutMode) {
+      editBtn.classList.remove('hidden');
+      editBtn.addEventListener('click', () => {
+        const q = new URLSearchParams(location.search);
+        q.delete('slide'); q.set('layout', ''); if (this.current?.id) q.set('slide', this.current.id);
+        location.href = location.pathname + '?' + q.toString().replace('layout=&', 'layout&').replace(/layout=$/, 'layout');
+      });
+    }
     document.getElementById('chrome-prev')?.addEventListener('click', () => this.goBack());
     document.getElementById('chrome-next')?.addEventListener('click', () => {
       // "Next" follows the slide's own primary path when it has one.
@@ -1809,6 +2020,17 @@ class LearningEngine {
     if (!m) return;
     if (m.dx != null || m.dy != null) el.style.transform = `translate(${m.dx || 0}px, ${m.dy || 0}px)`;
     if (m.width) el.style.width = m.width;
+    this.applyBtnAlign(el, m.align);
+  }
+
+  /** Align a button inside its card or bubble: 'left' | 'center' | 'right'.
+   *  Uses auto margins, so it stays aligned if the box is resized. */
+  applyBtnAlign(el, align) {
+    if (!align) return;
+    el.style.display = 'block';
+    if (!el.style.width) el.style.width = 'fit-content';
+    el.style.marginLeft  = align === 'left'  ? '0' : 'auto';
+    el.style.marginRight = align === 'right' ? '0' : 'auto';
   }
 
   applyTextStyles(el, slide, prop) {

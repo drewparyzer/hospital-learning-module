@@ -8,7 +8,7 @@
   "characters": {
     "clara": {
       "name": "Clara",
-      "alt": "Clara, the charge nurse",
+      "alt": "Clara, a Lingo representative",
       "emotions": {
         "waving": "images/clara-waving.png",
         "neutral": "images/Clara Standing.png",
@@ -58,7 +58,8 @@
   "meter": {
     "happyFace": "",
     "angryFace": "",
-    "label": "Patient trust"
+    "label": "Patient trust",
+    "show": false
   },
   "player": {
     "menu": true,
@@ -68,7 +69,15 @@
   "resume": "prompt",
   "variables": {
     "learnerName": "Colleague",
-    "learnerSentence": ""
+    "learnerSentence": "",
+    "p1_result": "",
+    "p2_method": "",
+    "p2_cue": "",
+    "p3_plan": "",
+    "called_desk0": false,
+    "called_desk1": false,
+    "called_desk2": false,
+    "called_desk3": false
   },
   "slides": [
     {
@@ -80,7 +89,7 @@
       "menuTitle": "Start",
       "card": {
         "title": "A Shift in Understanding",
-        "subtitle": "Using Lingo, Magnus Health's AI translation tool, with care",
+        "subtitle": "Using Lingo, Magnus Health's New AI translation tool",
         "cta": "Begin your shift"
       },
       "next": "intro-desc"
@@ -91,10 +100,68 @@
       "bg": "images/bg-reception.png",
       "bgDecorative": true,
       "overlay": 0.45,
-      "heading": "About this module",
-      "text": "[PLACEHOLDER: 2–3 sentences for the learner: what Lingo is, that they'll work one shift with three patients, about how long it takes (chunks under 15 min each), and the 'what's in it for me'.]",
-      "ctaLabel": "Start",
-      "next": "clara-1"
+      "text": "Today is your first day using Lingo: a new AI-based translation device.",
+      "ctaLabel": "Continue",
+      "next": "intro-desc-2",
+      "ariaLabel": "Your first day with Lingo",
+      "_btns": {
+        "cta": {
+          "align": "center",
+          "dx": 0,
+          "dy": 0
+        }
+      },
+      "_textStyles": {
+        "text": {
+          "textAlign": "center"
+        }
+      }
+    },
+    {
+      "id": "intro-desc-2",
+      "type": "info",
+      "bg": "images/bg-reception.png",
+      "bgDecorative": true,
+      "overlay": 0.45,
+      "text": "As you clock in for your shift, you look around and see a variety of faces…and hear a variety of different languages being spoken. Seems like you’re about to put this new technology to use…",
+      "ctaLabel": "Continue",
+      "next": "intro-desc-3",
+      "ariaLabel": "Clocking in",
+      "_textStyles": {
+        "text": {
+          "textAlign": "center"
+        }
+      },
+      "_btns": {
+        "cta": {
+          "align": "center",
+          "dx": 0,
+          "dy": 0
+        }
+      }
+    },
+    {
+      "id": "intro-desc-3",
+      "type": "info",
+      "bg": "images/bg-reception.png",
+      "bgDecorative": true,
+      "overlay": 0.45,
+      "text": "Can you use Lingo to aid in patient communications, while also following proper procedures?",
+      "ctaLabel": "Begin",
+      "next": "clara-1",
+      "ariaLabel": "Your challenge",
+      "_btns": {
+        "cta": {
+          "align": "center",
+          "dx": 0,
+          "dy": 0
+        }
+      },
+      "_textStyles": {
+        "text": {
+          "textAlign": "center"
+        }
+      }
     },
     {
       "id": "clara-1",
@@ -105,10 +172,67 @@
       "character": "clara",
       "emotion": "waving",
       "bubblePointer": "right",
-      "text": "[PLACEHOLDER: Clara welcomes you to the floor at Magnus Health and introduces herself.]",
+      "text": "Hi! I’m Clara, a nurse who's very familiar with Lingo. If you need any advice, feel free to call me from the phone at your desk!",
+      "ctaLabel": "Continue",
+      "next": "clara-icon",
+      "characterEnter": "slide-right",
+      "_charPos": {
+        "width": "68.05%",
+        "x": "23.46%",
+        "y": "16.24%"
+      },
+      "_textStyles": {
+        "text": {
+          "textAlign": "center"
+        }
+      },
+      "_btns": {
+        "cta": {
+          "align": "center",
+          "dx": 0,
+          "dy": 0
+        }
+      }
+    },
+    {
+      "id": "clara-icon",
+      "type": "info",
+      "bgColor": "#2B4672",
+      "overlay": 0,
+      "text": "Between patients, pick up the phone at your desk to get Clara’s advice.",
       "ctaLabel": "Continue",
       "next": "clara-2",
-      "characterEnter": "slide-right"
+      "overlays": [
+        {
+          "id": "clara-face",
+          "type": "image",
+          "src": "images/clara-icon.png",
+          "alt": "The Clara icon: Clara’s face in a circle",
+          "x": "9%",
+          "y": "28%",
+          "w": "24%",
+          "enter": "zoom-in"
+        }
+      ],
+      "_cardPos": {
+        "x": "39%",
+        "y": "37%",
+        "width": "50%"
+      },
+      "ariaLabel": "The Clara icon",
+      "_textStyles": {
+        "text": {
+          "textAlign": "center"
+        }
+      },
+      "_btns": {
+        "cta": {
+          "align": "center",
+          "dx": 0,
+          "dy": 0
+        }
+      },
+      "fadeColor": "#022e48"
     },
     {
       "id": "clara-2",
@@ -117,170 +241,995 @@
       "bgDecorative": true,
       "overlay": 0,
       "character": "clara",
-      "emotion": "neutral",
+      "emotion": "happy",
       "bubblePointer": "right",
-      "text": "[PLACEHOLDER: Clara: Lingo is rolling out this week. It's useful, but it isn't always the right tool. Preview the three questions you'll keep asking: Can I use Lingo for this? How do I check they understood? When do I escalate?]",
+      "text": "Good luck with your first shift!",
       "ctaLabel": "Continue",
-      "next": "desk-0"
+      "next": "desk-intro",
+      "_charPos": {
+        "width": "68.05%",
+        "x": "23.46%",
+        "y": "16.24%"
+      },
+      "characterEnter": "none",
+      "_textStyles": {
+        "text": {
+          "textAlign": "center"
+        },
+        "ctaLabel": {
+          "textAlign": "center"
+        }
+      },
+      "_btns": {
+        "cta": {
+          "align": "center",
+          "dx": 0,
+          "dy": 0
+        }
+      },
+      "fadeColor": "#022e48"
+    },
+    {
+      "id": "desk-intro",
+      "type": "info",
+      "bgColor": "#2B4672",
+      "overlay": 0,
+      "text": "You sit down at your desk.",
+      "ctaLabel": "Continue",
+      "next": "desk-0",
+      "ariaLabel": "Your desk",
+      "_textStyles": {
+        "text": {
+          "textAlign": "center"
+        }
+      },
+      "_btns": {
+        "cta": {
+          "align": "center",
+          "dx": 0,
+          "dy": 0
+        }
+      }
     },
     {
       "id": "desk-0",
-      "bg": "images/Desk Setting (no Lingo).png",
-      "overlay": 0.15,
+      "bg": "images/Desk Setting (full).png",
+      "overlay": 0,
       "menuTitle": "Your Desk",
-      "bgAlt": "Your nursing station desk: a computer, a phone, and paperwork.",
+      "bgAlt": "Your desk at the nursing station: a computer, a phone, a notepad, and the Lingo tablet.",
+      "ariaLabel": "Your desk",
       "elements": [
         {
-          "id": "time-stamp",
+          "id": "pc-bar",
           "type": "text",
-          "content": "6:55 AM — Start of shift",
-          "style": "label",
-          "x": 5,
-          "y": 6,
-          "enter": "slide-left"
+          "content": "<span>Nursing Station · Patient Queue</span><span>7:25 AM</span>",
+          "style": "screen-bar",
+          "x": 27,
+          "y": 10,
+          "enter": "none",
+          "w": 49.4
         },
         {
-          "id": "desk-hint",
+          "id": "pc-next-label",
           "type": "text",
-          "content": "Explore your desk, then continue.",
-          "style": "body",
-          "x": 5,
-          "y": 14,
-          "w": 40,
+          "content": "Next patient",
+          "style": "screen-label",
+          "x": 29,
+          "y": 17.5,
+          "enter": "none"
+        },
+        {
+          "id": "pc-next",
+          "type": "text",
+          "content": "<b>Elena Rodriguez, 45</b><span class=\"room\">Room 312 · 7:30 AM</span><br>Admitted for: Gallbladder removal (post-op day 1)",
+          "style": "screen-card",
+          "x": 29,
+          "y": 21.5,
+          "enter": "none",
+          "w": 26
+        },
+        {
+          "id": "pc-go",
+          "type": "button",
+          "label": "See patient →",
+          "x": 29,
+          "y": 47,
+          "className": "desk-go",
           "enter": "fade",
-          "delay": 0.4
+          "delay": 0.3,
+          "onClick": [
+            {
+              "action": "showLayer",
+              "layer": "ringing",
+              "if": [
+                {
+                  "var": "called_desk0",
+                  "op": "==",
+                  "value": false
+                }
+              ]
+            },
+            {
+              "action": "goto",
+              "slide": "p1-scene",
+              "if": [
+                {
+                  "var": "called_desk0",
+                  "op": "==",
+                  "value": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "pc-hist-label",
+          "type": "text",
+          "content": "Earlier today",
+          "style": "screen-label",
+          "x": 58,
+          "y": 17.5,
+          "enter": "none"
+        },
+        {
+          "id": "pc-hist-empty",
+          "type": "text",
+          "content": "No patients seen yet.",
+          "style": "screen-empty",
+          "x": 58,
+          "y": 22,
+          "enter": "none",
+          "w": 17.5
         }
       ],
       "hotspots": [
         {
-          "id": "hs-computer",
-          "label": "Computer",
-          "tooltip": "Computer",
-          "x": "28%",
-          "y": "14%",
-          "w": "32%",
-          "h": "42%",
-          "popup": {
-            "heading": "Patient list",
-            "text": "[PLACEHOLDER: Today's three patients: room, preferred language, reason for visit.]"
-          }
+          "id": "hs-phone",
+          "label": "Phone: call Clara",
+          "tooltip": "Phone: call Clara",
+          "x": "2%",
+          "y": "57%",
+          "w": "22.5%",
+          "h": "33%",
+          "onClick": [
+            {
+              "action": "hideLayer",
+              "layer": "ringing"
+            },
+            {
+              "action": "set",
+              "var": "called_desk0",
+              "value": true
+            },
+            {
+              "action": "showLayer",
+              "layer": "clara-call"
+            }
+          ]
         },
         {
-          "id": "hs-phone",
-          "label": "Phone",
-          "tooltip": "Phone",
-          "x": "1%",
-          "y": "54%",
-          "w": "17%",
-          "h": "26%",
-          "popup": {
-            "heading": "Interpreter line",
-            "text": "[PLACEHOLDER: How to reach a professional interpreter at Magnus (phone/video), and typical wait time.]"
-          }
+          "id": "hs-lingo",
+          "label": "Lingo tablet",
+          "tooltip": "Lingo tablet",
+          "x": "25%",
+          "y": "84%",
+          "w": "15.5%",
+          "h": "13.5%",
+          "onClick": [
+            {
+              "action": "showLayer",
+              "layer": "lingo-n2p"
+            }
+          ]
         },
         {
           "id": "hs-notes",
-          "label": "Notes",
-          "tooltip": "Notes",
-          "x": "62%",
-          "y": "66%",
-          "w": "26%",
-          "h": "22%",
-          "popup": {
-            "heading": "Shift notes",
-            "text": "[PLACEHOLDER: Clara's handoff notes.]"
-          }
+          "label": "Notepad",
+          "tooltip": "Notepad",
+          "x": "68%",
+          "y": "78%",
+          "w": "31%",
+          "h": "21.5%",
+          "onClick": [
+            {
+              "action": "showLayer",
+              "layer": "notepad"
+            }
+          ]
         }
       ],
-      "next": "clara-lingo"
-    },
-    {
-      "id": "clara-lingo",
-      "type": "dialogue",
-      "bg": "images/Desk Setting (no Lingo).png",
-      "bgDecorative": true,
-      "overlay": 0,
-      "character": "clara",
-      "emotion": "happy",
-      "bubblePointer": "right",
-      "text": "[PLACEHOLDER: Clara hands you the Lingo tablet and explains its two modes: Nurse→Patient (tap to speak) and Patient→Nurse (tap to listen).]",
-      "ctaLabel": "Continue",
-      "next": "p1-scene"
-    },
-    {
-      "id": "p1-scene",
-      "bg": "images/Outside Hospital Room Setting.png",
-      "bgEffect": "ken-burns",
-      "overlay": 0.55,
-      "bgDecorative": true,
-      "elements": [
+      "layers": [
         {
-          "id": "time-stamp",
-          "type": "text",
-          "content": "7:30 AM — Room 312 · Elena Rodriguez, 45",
-          "style": "label",
-          "x": 7,
-          "y": 11,
-          "enter": "slide-left",
-          "delay": 0.2
+          "id": "notepad",
+          "label": "Notepad",
+          "modal": true,
+          "closeButton": false,
+          "className": "desk-pop",
+          "elements": [
+            {
+              "id": "notepad-page",
+              "type": "text",
+              "content": "<h3>GENERAL NOTES ON USING LINGO</h3><ul><li>Routine communication? → Consider Lingo</li><li>Medical decision required? → Human interpreter</li><li>Emergency? → Best available option + human follow-up</li></ul>",
+              "style": "notepad",
+              "x": 24,
+              "y": 8,
+              "enter": "none",
+              "w": 52
+            },
+            {
+              "id": "notepad-return",
+              "type": "button",
+              "label": "RETURN",
+              "x": 50,
+              "y": 46,
+              "center": true,
+              "className": "desk-return",
+              "enter": "fade",
+              "delay": 0.2,
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "notepad"
+                }
+              ]
+            }
+          ]
         },
         {
-          "id": "scene-body",
-          "type": "text",
-          "content": "[PLACEHOLDER: Scene setup: Elena is one day after gallbladder surgery. She's pressing the call button and doesn't speak English.]",
-          "style": "body",
-          "x": 7,
-          "y": 22,
-          "w": 55,
-          "enter": "fade",
-          "delay": 0.6
-        }
-      ],
-      "next": "p1-meet",
-      "menuTitle": "Elena Rodriguez"
-    },
-    {
-      "id": "p1-meet",
-      "type": "dialogue",
-      "bg": "images/Hospital Room Setting.png",
-      "bgDecorative": true,
-      "overlay": 0,
-      "character": "patient1",
-      "emotion": "pain",
-      "bubblePointer": "right",
-      "text": "[PLACEHOLDER: Elena, in her (invented) language, gestures at her IV site. Show it untranslated, or play audio.]",
-      "ctaLabel": "Continue",
-      "next": "p1-decide"
-    },
-    {
-      "id": "p1-decide",
-      "type": "choice",
-      "bg": "images/Hospital Room Setting.png",
-      "bgDecorative": true,
-      "overlay": 0,
-      "character": "patient1",
-      "emotion": "pain",
-      "question": "Elena is pointing at her IV site and asking you something. How will you communicate?",
-      "choices": [
-        {
-          "label": "Use Lingo: this is routine communication",
-          "goto": "p1-path-lingo"
+          "id": "lingo-n2p",
+          "label": "Lingo tablet",
+          "modal": true,
+          "closeButton": false,
+          "className": "desk-pop",
+          "elements": [
+            {
+              "id": "lingo-screen-n2p",
+              "type": "image",
+              "src": "images/Lingo device (Nurse to PT).png",
+              "alt": "The Lingo tablet, Nurse to Patient mode",
+              "x": 39,
+              "y": 9,
+              "w": 22,
+              "enter": "zoom-in"
+            },
+            {
+              "id": "lingo-tab-n2p-n2p",
+              "type": "text",
+              "content": "",
+              "style": "lingo-tab",
+              "x": 42.1,
+              "y": 19.3,
+              "enter": "none",
+              "w": 7.9,
+              "h": 4.2,
+              "label": "Nurse to Patient mode",
+              "onClick": []
+            },
+            {
+              "id": "lingo-tab-n2p-p2n",
+              "type": "text",
+              "content": "",
+              "style": "lingo-tab",
+              "x": 50,
+              "y": 19.3,
+              "enter": "none",
+              "w": 7.9,
+              "h": 4.2,
+              "label": "Patient to Nurse mode",
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "lingo-n2p"
+                },
+                {
+                  "action": "showLayer",
+                  "layer": "lingo-p2n"
+                }
+              ]
+            },
+            {
+              "id": "lingo-note-n2p",
+              "type": "text",
+              "content": "[PLACEHOLDER: Lingo interface, still in development]",
+              "style": "lingo-note",
+              "x": 35,
+              "y": 71,
+              "enter": "none",
+              "w": 30
+            },
+            {
+              "id": "lingo-n2p-return",
+              "type": "button",
+              "label": "RETURN",
+              "x": 50,
+              "y": 82,
+              "center": true,
+              "className": "desk-return",
+              "enter": "fade",
+              "delay": 0.2,
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "lingo-n2p"
+                }
+              ]
+            }
+          ]
         },
         {
-          "label": "Call a professional interpreter",
-          "goto": "p1-path-interp"
+          "id": "lingo-p2n",
+          "label": "Lingo tablet",
+          "modal": true,
+          "closeButton": false,
+          "className": "desk-pop",
+          "elements": [
+            {
+              "id": "lingo-screen-p2n",
+              "type": "image",
+              "src": "images/Lingo device (PT to Nurse).png",
+              "alt": "The Lingo tablet, Patient to Nurse mode",
+              "x": 39,
+              "y": 9,
+              "w": 22,
+              "enter": "zoom-in"
+            },
+            {
+              "id": "lingo-tab-p2n-n2p",
+              "type": "text",
+              "content": "",
+              "style": "lingo-tab",
+              "x": 42.1,
+              "y": 19.3,
+              "enter": "none",
+              "w": 7.9,
+              "h": 4.2,
+              "label": "Nurse to Patient mode",
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "lingo-p2n"
+                },
+                {
+                  "action": "showLayer",
+                  "layer": "lingo-n2p"
+                }
+              ]
+            },
+            {
+              "id": "lingo-tab-p2n-p2n",
+              "type": "text",
+              "content": "",
+              "style": "lingo-tab",
+              "x": 50,
+              "y": 19.3,
+              "enter": "none",
+              "w": 7.9,
+              "h": 4.2,
+              "label": "Patient to Nurse mode",
+              "onClick": []
+            },
+            {
+              "id": "lingo-note-p2n",
+              "type": "text",
+              "content": "[PLACEHOLDER: Lingo interface, still in development]",
+              "style": "lingo-note",
+              "x": 35,
+              "y": 71,
+              "enter": "none",
+              "w": 30
+            },
+            {
+              "id": "lingo-p2n-return",
+              "type": "button",
+              "label": "RETURN",
+              "x": 50,
+              "y": 82,
+              "center": true,
+              "className": "desk-return",
+              "enter": "fade",
+              "delay": 0.2,
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "lingo-p2n"
+                }
+              ]
+            }
+          ]
         },
         {
-          "label": "Get by with English and gestures",
-          "goto": "p1-path-gesture"
+          "id": "clara-call",
+          "label": "Call with Clara",
+          "modal": true,
+          "closeButton": false,
+          "className": "desk-pop",
+          "elements": [
+            {
+              "id": "call-card",
+              "type": "text",
+              "content": "<div class=\"who\">On the phone · Clara, Lingo</div><h3>About your first patient: Elena Rodriguez</h3>[PLACEHOLDER: Clara’s advice before Elena, incl. how Lingo’s two modes work: Nurse→Patient (tap to speak) and Patient→Nurse (tap to listen).]",
+              "style": "call-card",
+              "x": 20,
+              "y": 26,
+              "enter": "none",
+              "w": 60
+            },
+            {
+              "id": "call-face",
+              "type": "image",
+              "src": "images/clara-icon.png",
+              "alt": "Clara",
+              "x": 21.6,
+              "y": 29,
+              "w": 9,
+              "enter": "zoom-in"
+            },
+            {
+              "id": "call-hangup",
+              "type": "button",
+              "label": "Hang up",
+              "x": 45,
+              "y": 50,
+              "enter": "fade",
+              "delay": 0.3,
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "clara-call"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ringing",
+          "label": "Your phone is ringing",
+          "modal": false,
+          "elements": [
+            {
+              "id": "ring-1",
+              "type": "text",
+              "content": "",
+              "style": "ring",
+              "x": 5.2,
+              "y": 59.5,
+              "enter": "none",
+              "w": 16
+            },
+            {
+              "id": "ring-toast",
+              "type": "text",
+              "content": "Your phone is ringing. Pick it up to answer.",
+              "style": "desk-toast",
+              "x": 2,
+              "y": 47,
+              "enter": "fade",
+              "w": 22
+            }
+          ]
         }
       ]
     },
     {
-      "id": "p1-path-lingo",
+      "id": "p1-scene",
+      "menuTitle": "Elena Rodriguez",
+      "bg": "images/Outside Hospital Room Setting.png",
+      "bgAlt": "The hallway outside Room 312. You walk toward the door.",
+      "overlay": 0,
+      "bgEffect": "push-in",
+      "bgZoom": {
+        "x": 64,
+        "y": 46,
+        "scale": 2.6,
+        "duration": 4
+      },
+      "elements": [],
+      "triggers": [
+        {
+          "on": "afterDelay",
+          "delay": 3.7,
+          "do": [
+            {
+              "action": "goto",
+              "slide": "p1-vitals",
+              "fadeColor": "#ffffff"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p1-vitals",
       "bg": "images/Hospital Room Setting.png",
       "bgDecorative": true,
-      "overlay": 0.25,
+      "overlay": 0.2,
+      "ariaLabel": "Elena Rodriguez's room",
+      "fadeDuration": 1.2,
+      "elements": [
+        {
+          "id": "patient",
+          "type": "image",
+          "src": "images/patients/elena-pain.png",
+          "alt": "Elena Rodriguez, pain",
+          "x": 3,
+          "y": 32.79,
+          "w": 30,
+          "enter": "fly-left",
+          "delay": 0.3,
+          "hold": true
+        },
+        {
+          "id": "vitals-text",
+          "type": "text",
+          "content": "You take Elena’s vitals. She doesn’t respond to anything you’re saying, and doesn’t seem to understand. Time to talk to her.",
+          "style": "scene-card",
+          "x": 40,
+          "y": 30,
+          "w": 44,
+          "enter": "fade",
+          "delay": 1.2,
+          "h": 31.7,
+          "textStyle": {
+            "textAlign": "center"
+          }
+        },
+        {
+          "id": "take-lingo",
+          "type": "button",
+          "label": "TAKE OUT LINGO",
+          "goto": "p1-open",
+          "x": 53.3,
+          "y": 48.7,
+          "enter": "fade",
+          "delay": 1.8
+        }
+      ]
+    },
+    {
+      "id": "p1-open",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0.2,
+      "ariaLabel": "Elena Rodriguez, choose what to say in Lingo",
+      "fadeDuration": 1.2,
+      "elements": [
+        {
+          "id": "patient",
+          "type": "image",
+          "src": "images/patients/elena-pain.png",
+          "alt": "Elena Rodriguez, pain",
+          "x": 3,
+          "y": 32.79,
+          "w": 30,
+          "enter": "none",
+          "delay": 0,
+          "hold": true
+        },
+        {
+          "id": "lingo-device",
+          "type": "image",
+          "src": "images/Lingo device (Nurse to PT).png",
+          "alt": "The Lingo tablet, Nurse to Patient mode",
+          "x": 51.8,
+          "y": 2.3,
+          "w": 22,
+          "enter": "slide-up",
+          "delay": 1,
+          "hold": true
+        },
+        {
+          "id": "prompt",
+          "type": "text",
+          "content": "Select something to tell Elena through Lingo.",
+          "style": "desk-toast",
+          "x": 47.8,
+          "y": 62.6,
+          "enter": "fade",
+          "w": 29,
+          "delay": 1.5,
+          "h": 5.6
+        }
+      ],
+      "choices": [
+        {
+          "label": "Tell me more about your pain.",
+          "goto": "p1-say-pain"
+        },
+        {
+          "label": "What’s going on?",
+          "goto": "p1-say-whats"
+        }
+      ],
+      "choicesAt": {
+        "x": 33.8,
+        "y": 70.7,
+        "w": 62
+      },
+      "choiceDelay": 1.8,
+      "triggers": [
+        {
+          "on": "timelineStart",
+          "do": [
+            {
+              "action": "set",
+              "var": "p1_result",
+              "value": ""
+            }
+          ]
+        }
+      ],
+      "transition": "snap"
+    },
+    {
+      "id": "p1-say-pain",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0.2,
+      "ariaLabel": "Lingo translates for Elena",
+      "elements": [
+        {
+          "id": "patient",
+          "type": "image",
+          "src": "images/patients/elena-pain.png",
+          "alt": "Elena Rodriguez, pain",
+          "x": 3,
+          "y": 32.79,
+          "w": 30,
+          "enter": "fade",
+          "delay": 0,
+          "hold": true,
+          "reactAfter": "lingo-text",
+          "reactDuration": 0
+        },
+        {
+          "id": "lingo-device",
+          "type": "image",
+          "src": "images/Lingo device (Nurse to PT).png",
+          "alt": "The Lingo tablet, Nurse to Patient mode",
+          "x": 51.8,
+          "y": 2.3,
+          "w": 22,
+          "enter": "slide-up",
+          "delay": 0,
+          "hold": true
+        },
+        {
+          "id": "lingo-text",
+          "type": "typewriter",
+          "content": "Tell me more about your pain.",
+          "style": "lingo",
+          "x": 55.9,
+          "y": 29,
+          "w": 13.8,
+          "enter": "none",
+          "delay": 0.5,
+          "speed": 32
+        },
+        {
+          "id": "lingo-speech",
+          "type": "text",
+          "content": "<span></span><span></span><span></span>",
+          "style": "speech-pop",
+          "x": 42.3,
+          "y": 12.3,
+          "enter": "none",
+          "w": 8.5,
+          "label": "Lingo speaks the translation to Elena",
+          "className": "tail-right",
+          "animDelay": 1.73
+        }
+      ],
+      "triggers": [
+        {
+          "on": "afterDelay",
+          "delay": 3.33,
+          "do": [
+            {
+              "action": "goto",
+              "slide": "p1-reply-1"
+            }
+          ]
+        }
+      ],
+      "transition": "snap"
+    },
+    {
+      "id": "p1-say-whats",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0.2,
+      "ariaLabel": "Lingo translates for Elena",
+      "elements": [
+        {
+          "id": "patient",
+          "type": "image",
+          "src": "images/patients/elena-pain.png",
+          "alt": "Elena Rodriguez, pain",
+          "x": 3,
+          "y": 32.79,
+          "w": 30,
+          "enter": "fade",
+          "delay": 0,
+          "hold": true,
+          "reactAfter": "lingo-text",
+          "reactDuration": 0
+        },
+        {
+          "id": "lingo-device",
+          "type": "image",
+          "src": "images/Lingo device (Nurse to PT).png",
+          "alt": "The Lingo tablet, Nurse to Patient mode",
+          "x": 51.8,
+          "y": 2.3,
+          "w": 22,
+          "enter": "slide-up",
+          "delay": 0,
+          "hold": true
+        },
+        {
+          "id": "lingo-text",
+          "type": "typewriter",
+          "content": "What’s going on?",
+          "style": "lingo",
+          "x": 55.9,
+          "y": 29,
+          "w": 13.8,
+          "enter": "none",
+          "delay": 0.5,
+          "speed": 32
+        },
+        {
+          "id": "lingo-speech",
+          "type": "text",
+          "content": "<span></span><span></span><span></span>",
+          "style": "speech-pop",
+          "x": 42.3,
+          "y": 12.3,
+          "enter": "none",
+          "w": 8.5,
+          "label": "Lingo speaks the translation to Elena",
+          "className": "tail-right",
+          "animDelay": 1.31
+        }
+      ],
+      "triggers": [
+        {
+          "on": "afterDelay",
+          "delay": 2.91,
+          "do": [
+            {
+              "action": "goto",
+              "slide": "p1-reply-1"
+            }
+          ]
+        }
+      ],
+      "transition": "snap"
+    },
+    {
+      "id": "p1-say-iv",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0.2,
+      "ariaLabel": "Lingo translates for Elena",
+      "elements": [
+        {
+          "id": "patient",
+          "type": "image",
+          "src": "images/patients/elena-pain.png",
+          "alt": "Elena Rodriguez, pain",
+          "x": 3,
+          "y": 32.79,
+          "w": 30,
+          "enter": "fade",
+          "delay": 0,
+          "hold": true,
+          "reactAfter": "lingo-text",
+          "reactDuration": 0
+        },
+        {
+          "id": "lingo-device",
+          "type": "image",
+          "src": "images/Lingo device (Nurse to PT).png",
+          "alt": "The Lingo tablet, Nurse to Patient mode",
+          "x": 51.8,
+          "y": 2.3,
+          "w": 22,
+          "enter": "slide-up",
+          "delay": 0,
+          "hold": true
+        },
+        {
+          "id": "lingo-text",
+          "type": "typewriter",
+          "content": "Is the pain coming from your IV site?",
+          "style": "lingo",
+          "x": 55.9,
+          "y": 29,
+          "w": 13.8,
+          "enter": "none",
+          "delay": 0.5,
+          "speed": 32
+        },
+        {
+          "id": "lingo-speech",
+          "type": "text",
+          "content": "<span></span><span></span><span></span>",
+          "style": "speech-pop",
+          "x": 42.3,
+          "y": 12.3,
+          "enter": "none",
+          "w": 8.5,
+          "label": "Lingo speaks the translation to Elena",
+          "className": "tail-right",
+          "animDelay": 1.98
+        }
+      ],
+      "triggers": [
+        {
+          "on": "afterDelay",
+          "delay": 3.58,
+          "do": [
+            {
+              "action": "goto",
+              "slide": "p1-reply-iv"
+            }
+          ]
+        }
+      ],
+      "transition": "snap"
+    },
+    {
+      "id": "p1-say-fine",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0.2,
+      "ariaLabel": "Lingo translates for Elena",
+      "elements": [
+        {
+          "id": "patient",
+          "type": "image",
+          "src": "images/patients/elena-pain.png",
+          "alt": "Elena Rodriguez, pain",
+          "x": 3,
+          "y": 32.79,
+          "w": 30,
+          "enter": "fade",
+          "delay": 0,
+          "hold": true,
+          "reactAfter": "lingo-text",
+          "reactDuration": 0
+        },
+        {
+          "id": "lingo-device",
+          "type": "image",
+          "src": "images/Lingo device (Nurse to PT).png",
+          "alt": "The Lingo tablet, Nurse to Patient mode",
+          "x": 51.8,
+          "y": 2.3,
+          "w": 22,
+          "enter": "slide-up",
+          "delay": 0,
+          "hold": true
+        },
+        {
+          "id": "lingo-text",
+          "type": "typewriter",
+          "content": "You are fine. That is normal.",
+          "style": "lingo",
+          "x": 55.9,
+          "y": 29,
+          "w": 13.8,
+          "enter": "none",
+          "delay": 0.5,
+          "speed": 32
+        },
+        {
+          "id": "lingo-speech",
+          "type": "text",
+          "content": "<span></span><span></span><span></span>",
+          "style": "speech-pop",
+          "x": 42.3,
+          "y": 12.3,
+          "enter": "none",
+          "w": 8.5,
+          "label": "Lingo speaks the translation to Elena",
+          "className": "tail-right",
+          "animDelay": 1.73
+        }
+      ],
+      "triggers": [
+        {
+          "on": "afterDelay",
+          "delay": 3.33,
+          "do": [
+            {
+              "action": "goto",
+              "slide": "p1-reply-dismiss"
+            }
+          ]
+        }
+      ],
+      "transition": "snap"
+    },
+    {
+      "id": "p1-say-meds",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0.2,
+      "ariaLabel": "Lingo translates for Elena",
+      "elements": [
+        {
+          "id": "patient",
+          "type": "image",
+          "src": "images/patients/elena-animated.png",
+          "alt": "Elena Rodriguez, animated",
+          "x": -0.47,
+          "y": 31.45,
+          "w": 39.95,
+          "enter": "fade",
+          "delay": 0,
+          "hold": true,
+          "reactAfter": "lingo-text",
+          "reactDuration": 0
+        },
+        {
+          "id": "lingo-device",
+          "type": "image",
+          "src": "images/Lingo device (Nurse to PT).png",
+          "alt": "The Lingo tablet, Nurse to Patient mode",
+          "x": 51.8,
+          "y": 2.3,
+          "w": 22,
+          "enter": "slide-up",
+          "delay": 0,
+          "hold": true
+        },
+        {
+          "id": "lingo-text",
+          "type": "typewriter",
+          "content": "That is normal. We can prescribe you some painkillers to help. It should go away soon.",
+          "style": "lingo",
+          "x": 55.9,
+          "y": 29,
+          "w": 13.8,
+          "enter": "none",
+          "delay": 0.5,
+          "speed": 32
+        },
+        {
+          "id": "lingo-speech",
+          "type": "text",
+          "content": "<span></span><span></span><span></span>",
+          "style": "speech-pop",
+          "x": 42.3,
+          "y": 12.3,
+          "enter": "none",
+          "w": 8.5,
+          "label": "Lingo speaks the translation to Elena",
+          "className": "tail-right",
+          "animDelay": 3.55
+        }
+      ],
+      "triggers": [
+        {
+          "on": "afterDelay",
+          "delay": 5.15,
+          "do": [
+            {
+              "action": "goto",
+              "slide": "p1-reply-thanks"
+            }
+          ]
+        }
+      ],
+      "transition": "snap"
+    },
+    {
+      "id": "p1-reply-1",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0.2,
       "ariaLabel": "Lingo translation, Elena Rodriguez",
       "elements": [
         {
@@ -288,42 +1237,147 @@
           "type": "image",
           "src": "images/patients/elena-pain.png",
           "alt": "Elena Rodriguez, pain",
-          "x": 12,
-          "y": 30,
-          "w": 24,
-          "enter": "fade"
+          "x": 3,
+          "y": 32.79,
+          "w": 30,
+          "enter": "fade",
+          "delay": 0,
+          "hold": true
         },
         {
-          "id": "lingo-phone",
+          "id": "lingo-device",
           "type": "image",
-          "src": "images/Lingo (PT to Nurse).png",
-          "alt": "The Lingo app, Patient to Nurse mode",
-          "x": 58,
-          "y": 4,
-          "w": 24,
+          "src": "images/Lingo device (PT to Nurse).png",
+          "alt": "The Lingo tablet, Patient to Nurse mode",
+          "x": 51.8,
+          "y": 2.3,
+          "w": 22,
           "enter": "slide-up",
-          "delay": 0.2
+          "delay": 0.1,
+          "hold": true,
+          "imgScaleX": 0.9667
+        },
+        {
+          "id": "speech",
+          "type": "text",
+          "content": "<span></span><span></span><span></span>",
+          "style": "speech-pop",
+          "x": 29.5,
+          "y": 56,
+          "enter": "none",
+          "w": 8.5,
+          "label": "Elena speaks"
         },
         {
           "id": "lingo-text",
           "type": "typewriter",
-          "content": "Is this pain where my IV goes in normal?",
+          "content": "The place from the needle still hurts.",
           "style": "lingo",
-          "x": 60.6,
-          "y": 37,
-          "w": 19,
+          "x": 55.9,
+          "y": 29,
+          "w": 13.8,
           "enter": "none",
-          "delay": 0.9,
-          "speed": 28
+          "delay": 2,
+          "speed": 32
         }
       ],
-      "next": "p1-path-lingo-2"
+      "choices": [
+        {
+          "label": "Respond in Lingo: “Is the pain coming from your IV site?”",
+          "goto": "p1-say-iv"
+        },
+        {
+          "label": "Respond in Lingo: “You are fine. That is normal.”",
+          "goto": "p1-say-fine"
+        },
+        {
+          "label": "Call Interpreter",
+          "goto": "p1-interp"
+        }
+      ],
+      "choicesAt": {
+        "x": 33.8,
+        "y": 70.7,
+        "w": 62
+      },
+      "choiceDelay": 3.616,
+      "transition": "snap"
     },
     {
-      "id": "p1-path-lingo-2",
+      "id": "p1-reply-iv",
       "bg": "images/Hospital Room Setting.png",
       "bgDecorative": true,
-      "overlay": 0.25,
+      "overlay": 0.2,
+      "ariaLabel": "Lingo translation, Elena Rodriguez",
+      "elements": [
+        {
+          "id": "patient",
+          "type": "image",
+          "src": "images/patients/elena-animated.png",
+          "alt": "Elena Rodriguez, animated",
+          "x": -0.47,
+          "y": 31.45,
+          "w": 39.95,
+          "enter": "fade",
+          "delay": 0,
+          "hold": true
+        },
+        {
+          "id": "lingo-device",
+          "type": "image",
+          "src": "images/Lingo device (PT to Nurse).png",
+          "alt": "The Lingo tablet, Patient to Nurse mode",
+          "x": 51.8,
+          "y": 2.3,
+          "w": 22,
+          "enter": "slide-up",
+          "delay": 0.1,
+          "hold": true,
+          "imgScaleX": 0.9667
+        },
+        {
+          "id": "speech",
+          "type": "text",
+          "content": "<span></span><span></span><span></span>",
+          "style": "speech-pop",
+          "x": 29.5,
+          "y": 56,
+          "enter": "none",
+          "w": 8.5,
+          "label": "Elena speaks"
+        },
+        {
+          "id": "lingo-text",
+          "type": "typewriter",
+          "content": "Yes! Right here on my arm!",
+          "style": "lingo",
+          "x": 55.9,
+          "y": 29,
+          "w": 13.8,
+          "enter": "none",
+          "delay": 2,
+          "speed": 32
+        }
+      ],
+      "choices": [
+        {
+          "label": "That is normal. We can prescribe you some painkillers to help. It should go away soon.",
+          "goto": "p1-say-meds"
+        }
+      ],
+      "choicesAt": {
+        "x": 33.8,
+        "y": 70.7,
+        "w": 62
+      },
+      "choiceDelay": 3.2319999999999998,
+      "transition": "snap"
+    },
+    {
+      "id": "p1-reply-thanks",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0.2,
       "ariaLabel": "Lingo translation, Elena Rodriguez",
       "elements": [
         {
@@ -331,136 +1385,765 @@
           "type": "image",
           "src": "images/patients/elena-relieved.png",
           "alt": "Elena Rodriguez, relieved",
-          "x": 12,
-          "y": 30,
-          "w": 24,
-          "enter": "fade"
+          "x": 1.8,
+          "y": 31.72,
+          "w": 36.03,
+          "enter": "fade",
+          "delay": 0,
+          "hold": true
         },
         {
-          "id": "lingo-phone",
+          "id": "lingo-device",
           "type": "image",
-          "src": "images/Lingo (Nurse to PT).png",
-          "alt": "The Lingo app, Nurse to Patient mode",
-          "x": 58,
-          "y": 4,
-          "w": 24,
+          "src": "images/Lingo device (PT to Nurse).png",
+          "alt": "The Lingo tablet, Patient to Nurse mode",
+          "x": 51.8,
+          "y": 2.3,
+          "w": 22,
           "enter": "slide-up",
-          "delay": 0.2
+          "delay": 0.1,
+          "hold": true,
+          "imgScaleX": 0.9667
+        },
+        {
+          "id": "speech",
+          "type": "text",
+          "content": "<span></span><span></span><span></span>",
+          "style": "speech-pop",
+          "x": 29.5,
+          "y": 56,
+          "enter": "none",
+          "w": 8.5,
+          "label": "Elena speaks"
         },
         {
           "id": "lingo-text",
           "type": "typewriter",
-          "content": "[PLACEHOLDER: Your short, plain-language reassurance about IV-site soreness, as Lingo shows it]",
+          "content": "Thank you so much.",
           "style": "lingo",
-          "x": 60.6,
-          "y": 37,
-          "w": 19,
+          "x": 55.9,
+          "y": 29,
+          "w": 13.8,
           "enter": "none",
-          "delay": 0.9,
-          "speed": 28
+          "delay": 2,
+          "speed": 32
+        },
+        {
+          "id": "btn-desk",
+          "type": "button",
+          "label": "Return to desk",
+          "x": 33.8,
+          "y": 70.7,
+          "enter": "fade",
+          "delay": 2.976,
+          "onClick": [
+            {
+              "action": "set",
+              "var": "p1_result",
+              "value": "success"
+            },
+            {
+              "action": "goto",
+              "slide": "p1-eval"
+            }
+          ]
         }
       ],
-      "next": "p1-verify"
+      "transition": "snap"
     },
     {
-      "id": "p1-verify",
-      "type": "choice",
+      "id": "p1-reply-dismiss",
       "bg": "images/Hospital Room Setting.png",
       "bgDecorative": true,
-      "overlay": 0,
-      "character": "patient1",
-      "emotion": "relieved",
-      "question": "Elena nods. Lingo says she understood. How do you confirm it?",
+      "overlay": 0.2,
+      "ariaLabel": "Lingo translation, Elena Rodriguez",
+      "elements": [
+        {
+          "id": "patient",
+          "type": "image",
+          "src": "images/patients/elena-angry.png",
+          "alt": "Elena Rodriguez, angry",
+          "x": 2.85,
+          "y": 34.13,
+          "w": 33.62,
+          "enter": "fade",
+          "delay": 0,
+          "hold": true
+        },
+        {
+          "id": "lingo-device",
+          "type": "image",
+          "src": "images/Lingo device (PT to Nurse).png",
+          "alt": "The Lingo tablet, Patient to Nurse mode",
+          "x": 51.8,
+          "y": 2.3,
+          "w": 22,
+          "enter": "slide-up",
+          "delay": 0.1,
+          "hold": true,
+          "imgScaleX": 0.9667
+        },
+        {
+          "id": "speech",
+          "type": "text",
+          "content": "<span></span><span></span><span></span>",
+          "style": "speech-pop",
+          "x": 29.5,
+          "y": 56,
+          "enter": "none",
+          "w": 8.5,
+          "label": "Elena speaks"
+        },
+        {
+          "id": "lingo-text",
+          "type": "typewriter",
+          "content": "But it doesn’t feel normal!",
+          "style": "lingo",
+          "x": 55.9,
+          "y": 29,
+          "w": 13.8,
+          "enter": "none",
+          "delay": 2,
+          "speed": 32
+        }
+      ],
       "choices": [
         {
-          "label": "Ask them to repeat it back in their own words (teach-back)",
-          "goto": "p1-good"
+          "label": "Respond in Lingo: “Is the pain coming from your IV site?”",
+          "goto": "p1-say-iv"
         },
         {
-          "label": "Ask \"Do you understand?\"",
-          "goto": "p1-weak"
+          "label": "Call Interpreter",
+          "goto": "p1-interp"
+        }
+      ],
+      "choicesAt": {
+        "x": 33.8,
+        "y": 70.7,
+        "w": 62
+      },
+      "choiceDelay": 3.264,
+      "transition": "snap"
+    },
+    {
+      "id": "p1-interp",
+      "bg": "images/Hospital Room Setting.png",
+      "bgDecorative": true,
+      "overlay": 0.55,
+      "ariaLabel": "You call the interpreter",
+      "elements": [
+        {
+          "id": "patient",
+          "type": "image",
+          "src": "images/patients/elena-confused.png",
+          "alt": "Elena Rodriguez, confused",
+          "x": 0.67,
+          "y": 31.99,
+          "w": 36.93,
+          "enter": "fade",
+          "delay": 0,
+          "hold": true
         },
         {
-          "label": "Move on; the translation looked right",
-          "goto": "p1-weak"
+          "id": "interp-msg",
+          "type": "text",
+          "content": "You call the interpreter, and after a conversation they establish that Elena’s having pain at the spot in her arm where she had her IV during surgery yesterday.",
+          "style": "screen-detail",
+          "x": 33,
+          "y": 24,
+          "enter": "zoom-in",
+          "w": 46,
+          "delay": 0.2
+        },
+        {
+          "id": "btn-desk",
+          "type": "button",
+          "label": "Return to desk",
+          "x": 33,
+          "y": 56,
+          "enter": "fade",
+          "delay": 0.8,
+          "onClick": [
+            {
+              "action": "set",
+              "var": "p1_result",
+              "value": "interpreter"
+            },
+            {
+              "action": "goto",
+              "slide": "p1-eval"
+            }
+          ]
         }
       ]
     },
     {
-      "id": "p1-good",
-      "type": "info",
-      "bg": "images/Hospital Room Setting.png",
-      "bgDecorative": true,
-      "overlay": 0.72,
-      "heading": "Verified.",
-      "text": "[PLACEHOLDER: Why teach-back / back-translation beats a yes-or-no check (Action Map: validate understanding; ask patients to demonstrate).]",
-      "ctaLabel": "Continue",
-      "next": "p1-doc"
-    },
-    {
-      "id": "p1-weak",
-      "type": "info",
-      "bg": "images/Hospital Room Setting.png",
-      "bgDecorative": true,
-      "overlay": 0.72,
-      "heading": "Not quite.",
-      "text": "[PLACEHOLDER: Feedback: 'yes' isn't evidence of understanding. Model teach-back.]",
-      "ctaLabel": "Continue",
-      "next": "p1-verify"
-    },
-    {
-      "id": "p1-path-interp",
-      "type": "info",
-      "bg": "images/Hospital Room Setting.png",
-      "bgDecorative": true,
-      "overlay": 0.72,
-      "heading": "Safe, but not needed here.",
-      "text": "[PLACEHOLDER: Feedback: simple reassurance about a common post-op symptom is routine, so Lingo is appropriate, and an interpreter costs time and money (Action Map business goal: interpreter costs down 20%).]",
-      "ctaLabel": "Continue",
-      "next": "p1-decide"
-    },
-    {
-      "id": "p1-path-gesture",
-      "type": "info",
-      "bg": "images/Hospital Room Setting.png",
-      "bgDecorative": true,
-      "overlay": 0.72,
-      "heading": "Risky.",
-      "text": "[PLACEHOLDER: Feedback: guessing with gestures leads to miscommunication. Use the tools you have.]",
-      "ctaLabel": "Continue",
-      "next": "p1-decide"
-    },
-    {
-      "id": "p1-doc",
-      "type": "question",
-      "mode": "multiple",
-      "bg": "images/Desk Setting.png",
-      "bgDecorative": true,
-      "overlay": 0.5,
-      "menuTitle": "Document: Elena",
-      "question": "Back at your desk: what belongs in the note for this interaction? (Choose all that apply)",
-      "options": [
+      "id": "p1-eval",
+      "bg": "images/Desk Setting (full).png",
+      "overlay": 0,
+      "menuTitle": "Evaluation: Elena",
+      "ariaLabel": "Evaluation: Elena Rodriguez",
+      "bgAlt": "Your desk. The computer shows an evaluation of your conversation with Elena.",
+      "elements": [
         {
-          "label": "Communication method used (Lingo)"
+          "id": "pc-bar",
+          "type": "text",
+          "content": "<span>Nursing Station · Evaluation</span><span>Elena Rodriguez</span>",
+          "style": "screen-bar",
+          "x": 27,
+          "y": 10,
+          "enter": "none",
+          "w": 49.4
         },
         {
-          "label": "How understanding was verified"
+          "id": "pc-eval-label",
+          "type": "text",
+          "content": "Evaluation",
+          "style": "screen-label",
+          "x": 29,
+          "y": 17.5,
+          "enter": "none"
         },
         {
-          "label": "Any issues with the translation"
+          "id": "pc-eval-good",
+          "type": "text",
+          "content": "<b>Elena Rodriguez, 45</b><span class=\"room\">Room 312 · 7:30 AM</span><br>Lingo was used to establish where the patient was having discomfort. The tool was used correctly.",
+          "style": "screen-card",
+          "x": 29,
+          "y": 21.5,
+          "enter": "none",
+          "w": 45,
+          "className": "eval-good",
+          "showIf": [
+            {
+              "var": "p1_result",
+              "op": "==",
+              "value": "success"
+            }
+          ]
         },
         {
-          "label": "[PLACEHOLDER: a distractor]"
+          "id": "pc-eval-interp",
+          "type": "text",
+          "content": "<b>Elena Rodriguez, 45</b><span class=\"room\">Room 312 · 7:30 AM</span><br>The interpreter was called for simple conversation, at unnecessary expense.",
+          "style": "screen-card",
+          "x": 29,
+          "y": 21.5,
+          "enter": "none",
+          "w": 45,
+          "className": "eval-warn",
+          "showIf": [
+            {
+              "var": "p1_result",
+              "op": "==",
+              "value": "interpreter"
+            }
+          ]
+        },
+        {
+          "id": "btn-continue",
+          "type": "button",
+          "label": "CONTINUE",
+          "x": 29,
+          "y": 46,
+          "enter": "fade",
+          "delay": 0.4,
+          "showIf": [
+            {
+              "var": "p1_result",
+              "op": "==",
+              "value": "success"
+            }
+          ],
+          "onClick": [
+            {
+              "action": "goto",
+              "slide": "desk-1"
+            }
+          ]
+        },
+        {
+          "id": "btn-retry",
+          "type": "button",
+          "label": "RETRY",
+          "x": 29,
+          "y": 46,
+          "enter": "fade",
+          "delay": 0.4,
+          "showIf": [
+            {
+              "var": "p1_result",
+              "op": "==",
+              "value": "interpreter"
+            }
+          ],
+          "onClick": [
+            {
+              "action": "set",
+              "var": "p1_result",
+              "value": ""
+            },
+            {
+              "action": "goto",
+              "slide": "p1-scene"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "desk-1",
+      "bg": "images/Desk Setting (full).png",
+      "overlay": 0,
+      "menuTitle": "Back at Your Desk",
+      "bgAlt": "Your desk at the nursing station: a computer, a phone, a notepad, and the Lingo tablet.",
+      "ariaLabel": "Your desk",
+      "elements": [
+        {
+          "id": "pc-bar",
+          "type": "text",
+          "content": "<span>Nursing Station · Patient Queue</span><span>10:05 AM</span>",
+          "style": "screen-bar",
+          "x": 27,
+          "y": 10,
+          "enter": "none",
+          "w": 49.4
+        },
+        {
+          "id": "pc-next-label",
+          "type": "text",
+          "content": "Next patient",
+          "style": "screen-label",
+          "x": 29,
+          "y": 17.5,
+          "enter": "none"
+        },
+        {
+          "id": "pc-next",
+          "type": "text",
+          "content": "<b>Giorgi Beridze, 32</b><span class=\"room\">Room 318 · 10:15 AM</span><br>Admitted for: [PLACEHOLDER: reason for admission]",
+          "style": "screen-card",
+          "x": 29,
+          "y": 21.5,
+          "enter": "none",
+          "w": 26
+        },
+        {
+          "id": "pc-go",
+          "type": "button",
+          "label": "See patient →",
+          "x": 29,
+          "y": 47,
+          "className": "desk-go",
+          "enter": "fade",
+          "delay": 0.3,
+          "onClick": [
+            {
+              "action": "goto",
+              "slide": "p2-scene"
+            }
+          ]
+        },
+        {
+          "id": "pc-hist-label",
+          "type": "text",
+          "content": "Earlier today",
+          "style": "screen-label",
+          "x": 58,
+          "y": 17.5,
+          "enter": "none"
+        },
+        {
+          "id": "pc-hist-elena",
+          "type": "text",
+          "content": "<span>Elena Rodriguez</span><span class=\"tag\">View ▸</span>",
+          "style": "screen-item",
+          "x": 58,
+          "y": 21.5,
+          "enter": "none",
+          "w": 17.5,
+          "label": "Earlier today: Elena Rodriguez. View the results",
+          "onClick": [
+            {
+              "action": "showLayer",
+              "layer": "hist-elena"
+            }
+          ]
         }
       ],
-      "correct": [
-        0,
-        1,
-        2
+      "hotspots": [
+        {
+          "id": "hs-phone",
+          "label": "Phone: call Clara",
+          "tooltip": "Phone: call Clara",
+          "x": "2%",
+          "y": "57%",
+          "w": "22.5%",
+          "h": "33%",
+          "onClick": [
+            {
+              "action": "hideLayer",
+              "layer": "ringing"
+            },
+            {
+              "action": "set",
+              "var": "called_desk1",
+              "value": true
+            },
+            {
+              "action": "showLayer",
+              "layer": "clara-call"
+            }
+          ]
+        },
+        {
+          "id": "hs-lingo",
+          "label": "Lingo tablet",
+          "tooltip": "Lingo tablet",
+          "x": "25%",
+          "y": "84%",
+          "w": "15.5%",
+          "h": "13.5%",
+          "onClick": [
+            {
+              "action": "showLayer",
+              "layer": "lingo-n2p"
+            }
+          ]
+        },
+        {
+          "id": "hs-notes",
+          "label": "Notepad",
+          "tooltip": "Notepad",
+          "x": "68%",
+          "y": "78%",
+          "w": "31%",
+          "h": "21.5%",
+          "onClick": [
+            {
+              "action": "showLayer",
+              "layer": "notepad"
+            }
+          ]
+        }
       ],
-      "points": 10,
-      "attempts": 2,
-      "next": "p2-scene"
+      "layers": [
+        {
+          "id": "notepad",
+          "label": "Notepad",
+          "modal": true,
+          "closeButton": false,
+          "className": "desk-pop",
+          "elements": [
+            {
+              "id": "notepad-page",
+              "type": "text",
+              "content": "<h3>GENERAL NOTES ON USING LINGO</h3><ul><li>Routine communication? → Consider Lingo</li><li>Medical decision required? → Human interpreter</li><li>Emergency? → Best available option + human follow-up</li></ul><div class=\"added\">[PLACEHOLDER: note added after Elena]</div>",
+              "style": "notepad",
+              "x": 24,
+              "y": 8,
+              "enter": "none",
+              "w": 52
+            },
+            {
+              "id": "notepad-return",
+              "type": "button",
+              "label": "RETURN",
+              "x": 50,
+              "y": 46,
+              "center": true,
+              "className": "desk-return",
+              "enter": "fade",
+              "delay": 0.2,
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "notepad"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "lingo-n2p",
+          "label": "Lingo tablet",
+          "modal": true,
+          "closeButton": false,
+          "className": "desk-pop",
+          "elements": [
+            {
+              "id": "lingo-screen-n2p",
+              "type": "image",
+              "src": "images/Lingo device (Nurse to PT).png",
+              "alt": "The Lingo tablet, Nurse to Patient mode",
+              "x": 39,
+              "y": 9,
+              "w": 22,
+              "enter": "zoom-in"
+            },
+            {
+              "id": "lingo-tab-n2p-n2p",
+              "type": "text",
+              "content": "",
+              "style": "lingo-tab",
+              "x": 42.1,
+              "y": 19.3,
+              "enter": "none",
+              "w": 7.9,
+              "h": 4.2,
+              "label": "Nurse to Patient mode",
+              "onClick": []
+            },
+            {
+              "id": "lingo-tab-n2p-p2n",
+              "type": "text",
+              "content": "",
+              "style": "lingo-tab",
+              "x": 50,
+              "y": 19.3,
+              "enter": "none",
+              "w": 7.9,
+              "h": 4.2,
+              "label": "Patient to Nurse mode",
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "lingo-n2p"
+                },
+                {
+                  "action": "showLayer",
+                  "layer": "lingo-p2n"
+                }
+              ]
+            },
+            {
+              "id": "lingo-note-n2p",
+              "type": "text",
+              "content": "[PLACEHOLDER: Lingo interface, still in development]",
+              "style": "lingo-note",
+              "x": 35,
+              "y": 71,
+              "enter": "none",
+              "w": 30
+            },
+            {
+              "id": "lingo-n2p-return",
+              "type": "button",
+              "label": "RETURN",
+              "x": 50,
+              "y": 82,
+              "center": true,
+              "className": "desk-return",
+              "enter": "fade",
+              "delay": 0.2,
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "lingo-n2p"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "lingo-p2n",
+          "label": "Lingo tablet",
+          "modal": true,
+          "closeButton": false,
+          "className": "desk-pop",
+          "elements": [
+            {
+              "id": "lingo-screen-p2n",
+              "type": "image",
+              "src": "images/Lingo device (PT to Nurse).png",
+              "alt": "The Lingo tablet, Patient to Nurse mode",
+              "x": 39,
+              "y": 9,
+              "w": 22,
+              "enter": "zoom-in"
+            },
+            {
+              "id": "lingo-tab-p2n-n2p",
+              "type": "text",
+              "content": "",
+              "style": "lingo-tab",
+              "x": 42.1,
+              "y": 19.3,
+              "enter": "none",
+              "w": 7.9,
+              "h": 4.2,
+              "label": "Nurse to Patient mode",
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "lingo-p2n"
+                },
+                {
+                  "action": "showLayer",
+                  "layer": "lingo-n2p"
+                }
+              ]
+            },
+            {
+              "id": "lingo-tab-p2n-p2n",
+              "type": "text",
+              "content": "",
+              "style": "lingo-tab",
+              "x": 50,
+              "y": 19.3,
+              "enter": "none",
+              "w": 7.9,
+              "h": 4.2,
+              "label": "Patient to Nurse mode",
+              "onClick": []
+            },
+            {
+              "id": "lingo-note-p2n",
+              "type": "text",
+              "content": "[PLACEHOLDER: Lingo interface, still in development]",
+              "style": "lingo-note",
+              "x": 35,
+              "y": 71,
+              "enter": "none",
+              "w": 30
+            },
+            {
+              "id": "lingo-p2n-return",
+              "type": "button",
+              "label": "RETURN",
+              "x": 50,
+              "y": 82,
+              "center": true,
+              "className": "desk-return",
+              "enter": "fade",
+              "delay": 0.2,
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "lingo-p2n"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "clara-call",
+          "label": "Call with Clara",
+          "modal": true,
+          "closeButton": false,
+          "className": "desk-pop",
+          "elements": [
+            {
+              "id": "call-card",
+              "type": "text",
+              "content": "<div class=\"who\">On the phone · Clara, Lingo</div><h3>About your next patient: Giorgi Beridze</h3>[PLACEHOLDER: Clara’s advice before Giorgi.]",
+              "style": "call-card",
+              "x": 20,
+              "y": 26,
+              "enter": "none",
+              "w": 60
+            },
+            {
+              "id": "call-face",
+              "type": "image",
+              "src": "images/clara-icon.png",
+              "alt": "Clara",
+              "x": 21.6,
+              "y": 29,
+              "w": 9,
+              "enter": "zoom-in"
+            },
+            {
+              "id": "call-hangup",
+              "type": "button",
+              "label": "Hang up",
+              "x": 45,
+              "y": 50,
+              "enter": "fade",
+              "delay": 0.3,
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "clara-call"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "hist-elena",
+          "label": "Earlier today: Elena Rodriguez",
+          "modal": true,
+          "closeButton": false,
+          "className": "desk-pop",
+          "elements": [
+            {
+              "id": "elena-card",
+              "type": "text",
+              "content": "<h3>Elena Rodriguez, 45</h3><div class=\"room\">Room 312 · 7:30 AM</div>",
+              "style": "screen-detail",
+              "x": 27,
+              "y": 14,
+              "enter": "none",
+              "w": 46,
+              "h": 33
+            },
+            {
+              "id": "elena-p1_result-success",
+              "type": "text",
+              "content": "<span class=\"k\">Evaluation</span>Lingo was used to establish where the patient was having discomfort. The tool was used correctly.",
+              "style": "screen-row",
+              "x": 29,
+              "y": 31,
+              "enter": "none",
+              "w": 42,
+              "className": "good",
+              "showIf": [
+                {
+                  "var": "p1_result",
+                  "op": "==",
+                  "value": "success"
+                }
+              ]
+            },
+            {
+              "id": "elena-p1_result-interpreter",
+              "type": "text",
+              "content": "<span class=\"k\">Evaluation</span>The interpreter was called for simple conversation, at unnecessary expense.",
+              "style": "screen-row",
+              "x": 29,
+              "y": 31,
+              "enter": "none",
+              "w": 42,
+              "className": "warn",
+              "showIf": [
+                {
+                  "var": "p1_result",
+                  "op": "==",
+                  "value": "interpreter"
+                }
+              ]
+            },
+            {
+              "id": "hist-elena-return",
+              "type": "button",
+              "label": "RETURN",
+              "x": 50,
+              "y": 51,
+              "center": true,
+              "className": "desk-return",
+              "enter": "fade",
+              "delay": 0.2,
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "hist-elena"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "p2-scene",
@@ -519,15 +2202,57 @@
       "choices": [
         {
           "label": "Use Lingo: this is routine communication",
-          "goto": "p2-path-lingo"
+          "goto": "p2-path-lingo",
+          "do": [
+            {
+              "action": "set",
+              "var": "p2_method",
+              "value": "lingo",
+              "if": [
+                {
+                  "var": "p2_method",
+                  "op": "==",
+                  "value": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "label": "Call a professional interpreter",
-          "goto": "p2-path-interp"
+          "goto": "p2-path-interp",
+          "do": [
+            {
+              "action": "set",
+              "var": "p2_method",
+              "value": "interpreter",
+              "if": [
+                {
+                  "var": "p2_method",
+                  "op": "==",
+                  "value": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "label": "Get by with English and gestures",
-          "goto": "p2-path-gesture"
+          "goto": "p2-path-gesture",
+          "do": [
+            {
+              "action": "set",
+              "var": "p2_method",
+              "value": "gesture",
+              "if": [
+                {
+                  "var": "p2_method",
+                  "op": "==",
+                  "value": ""
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -672,15 +2397,57 @@
       "choices": [
         {
           "label": "Rephrase in shorter, simpler words and try Lingo once more",
-          "goto": "p2-retry"
+          "goto": "p2-retry",
+          "do": [
+            {
+              "action": "set",
+              "var": "p2_cue",
+              "value": "rephrase",
+              "if": [
+                {
+                  "var": "p2_cue",
+                  "op": "==",
+                  "value": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "label": "Keep repeating the same question",
-          "goto": "p2-repeat"
+          "goto": "p2-repeat",
+          "do": [
+            {
+              "action": "set",
+              "var": "p2_cue",
+              "value": "repeat",
+              "if": [
+                {
+                  "var": "p2_cue",
+                  "op": "==",
+                  "value": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "label": "Stop and call a professional interpreter",
-          "goto": "p2-escalate"
+          "goto": "p2-escalate",
+          "do": [
+            {
+              "action": "set",
+              "var": "p2_cue",
+              "value": "escalate",
+              "if": [
+                {
+                  "var": "p2_cue",
+                  "op": "==",
+                  "value": ""
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -823,7 +2590,633 @@
       ],
       "points": 10,
       "attempts": 2,
-      "next": "p3-scene"
+      "next": "desk-2"
+    },
+    {
+      "id": "desk-2",
+      "bg": "images/Desk Setting (full).png",
+      "overlay": 0,
+      "menuTitle": "Back at Your Desk",
+      "bgAlt": "Your desk at the nursing station: a computer, a phone, a notepad, and the Lingo tablet.",
+      "ariaLabel": "Your desk",
+      "elements": [
+        {
+          "id": "pc-bar",
+          "type": "text",
+          "content": "<span>Nursing Station · Patient Queue</span><span>2:30 PM</span>",
+          "style": "screen-bar",
+          "x": 27,
+          "y": 10,
+          "enter": "none",
+          "w": 49.4
+        },
+        {
+          "id": "pc-next-label",
+          "type": "text",
+          "content": "Next patient",
+          "style": "screen-label",
+          "x": 29,
+          "y": 17.5,
+          "enter": "none"
+        },
+        {
+          "id": "pc-next",
+          "type": "text",
+          "content": "<b>Fatima Al-Hassan, 58</b><span class=\"room\">Room 305 · 2:40 PM</span><br>Admitted for: [PLACEHOLDER: reason for admission] · Discharging today",
+          "style": "screen-card",
+          "x": 29,
+          "y": 21.5,
+          "enter": "none",
+          "w": 26
+        },
+        {
+          "id": "pc-go",
+          "type": "button",
+          "label": "See patient →",
+          "x": 29,
+          "y": 47,
+          "className": "desk-go",
+          "enter": "fade",
+          "delay": 0.3,
+          "onClick": [
+            {
+              "action": "goto",
+              "slide": "p3-scene"
+            }
+          ]
+        },
+        {
+          "id": "pc-hist-label",
+          "type": "text",
+          "content": "Earlier today",
+          "style": "screen-label",
+          "x": 58,
+          "y": 17.5,
+          "enter": "none"
+        },
+        {
+          "id": "pc-hist-elena",
+          "type": "text",
+          "content": "<span>Elena Rodriguez</span><span class=\"tag\">View ▸</span>",
+          "style": "screen-item",
+          "x": 58,
+          "y": 21.5,
+          "enter": "none",
+          "w": 17.5,
+          "label": "Earlier today: Elena Rodriguez. View the results",
+          "onClick": [
+            {
+              "action": "showLayer",
+              "layer": "hist-elena"
+            }
+          ]
+        },
+        {
+          "id": "pc-hist-giorgi",
+          "type": "text",
+          "content": "<span>Giorgi Beridze</span><span class=\"tag\">View ▸</span>",
+          "style": "screen-item",
+          "x": 58,
+          "y": 29,
+          "enter": "none",
+          "w": 17.5,
+          "label": "Earlier today: Giorgi Beridze. View the results",
+          "onClick": [
+            {
+              "action": "showLayer",
+              "layer": "hist-giorgi"
+            }
+          ]
+        }
+      ],
+      "hotspots": [
+        {
+          "id": "hs-phone",
+          "label": "Phone: call Clara",
+          "tooltip": "Phone: call Clara",
+          "x": "2%",
+          "y": "57%",
+          "w": "22.5%",
+          "h": "33%",
+          "onClick": [
+            {
+              "action": "hideLayer",
+              "layer": "ringing"
+            },
+            {
+              "action": "set",
+              "var": "called_desk2",
+              "value": true
+            },
+            {
+              "action": "showLayer",
+              "layer": "clara-call"
+            }
+          ]
+        },
+        {
+          "id": "hs-lingo",
+          "label": "Lingo tablet",
+          "tooltip": "Lingo tablet",
+          "x": "25%",
+          "y": "84%",
+          "w": "15.5%",
+          "h": "13.5%",
+          "onClick": [
+            {
+              "action": "showLayer",
+              "layer": "lingo-n2p"
+            }
+          ]
+        },
+        {
+          "id": "hs-notes",
+          "label": "Notepad",
+          "tooltip": "Notepad",
+          "x": "68%",
+          "y": "78%",
+          "w": "31%",
+          "h": "21.5%",
+          "onClick": [
+            {
+              "action": "showLayer",
+              "layer": "notepad"
+            }
+          ]
+        }
+      ],
+      "layers": [
+        {
+          "id": "notepad",
+          "label": "Notepad",
+          "modal": true,
+          "closeButton": false,
+          "className": "desk-pop",
+          "elements": [
+            {
+              "id": "notepad-page",
+              "type": "text",
+              "content": "<h3>GENERAL NOTES ON USING LINGO</h3><ul><li>Routine communication? → Consider Lingo</li><li>Medical decision required? → Human interpreter</li><li>Emergency? → Best available option + human follow-up</li></ul><div class=\"added\">[PLACEHOLDER: note added after Elena]</div><div class=\"added\">[PLACEHOLDER: note added after Giorgi]</div>",
+              "style": "notepad",
+              "x": 24,
+              "y": 8,
+              "enter": "none",
+              "w": 52
+            },
+            {
+              "id": "notepad-return",
+              "type": "button",
+              "label": "RETURN",
+              "x": 50,
+              "y": 46,
+              "center": true,
+              "className": "desk-return",
+              "enter": "fade",
+              "delay": 0.2,
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "notepad"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "lingo-n2p",
+          "label": "Lingo tablet",
+          "modal": true,
+          "closeButton": false,
+          "className": "desk-pop",
+          "elements": [
+            {
+              "id": "lingo-screen-n2p",
+              "type": "image",
+              "src": "images/Lingo device (Nurse to PT).png",
+              "alt": "The Lingo tablet, Nurse to Patient mode",
+              "x": 39,
+              "y": 9,
+              "w": 22,
+              "enter": "zoom-in"
+            },
+            {
+              "id": "lingo-tab-n2p-n2p",
+              "type": "text",
+              "content": "",
+              "style": "lingo-tab",
+              "x": 42.1,
+              "y": 19.3,
+              "enter": "none",
+              "w": 7.9,
+              "h": 4.2,
+              "label": "Nurse to Patient mode",
+              "onClick": []
+            },
+            {
+              "id": "lingo-tab-n2p-p2n",
+              "type": "text",
+              "content": "",
+              "style": "lingo-tab",
+              "x": 50,
+              "y": 19.3,
+              "enter": "none",
+              "w": 7.9,
+              "h": 4.2,
+              "label": "Patient to Nurse mode",
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "lingo-n2p"
+                },
+                {
+                  "action": "showLayer",
+                  "layer": "lingo-p2n"
+                }
+              ]
+            },
+            {
+              "id": "lingo-note-n2p",
+              "type": "text",
+              "content": "[PLACEHOLDER: Lingo interface, still in development]",
+              "style": "lingo-note",
+              "x": 35,
+              "y": 71,
+              "enter": "none",
+              "w": 30
+            },
+            {
+              "id": "lingo-n2p-return",
+              "type": "button",
+              "label": "RETURN",
+              "x": 50,
+              "y": 82,
+              "center": true,
+              "className": "desk-return",
+              "enter": "fade",
+              "delay": 0.2,
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "lingo-n2p"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "lingo-p2n",
+          "label": "Lingo tablet",
+          "modal": true,
+          "closeButton": false,
+          "className": "desk-pop",
+          "elements": [
+            {
+              "id": "lingo-screen-p2n",
+              "type": "image",
+              "src": "images/Lingo device (PT to Nurse).png",
+              "alt": "The Lingo tablet, Patient to Nurse mode",
+              "x": 39,
+              "y": 9,
+              "w": 22,
+              "enter": "zoom-in"
+            },
+            {
+              "id": "lingo-tab-p2n-n2p",
+              "type": "text",
+              "content": "",
+              "style": "lingo-tab",
+              "x": 42.1,
+              "y": 19.3,
+              "enter": "none",
+              "w": 7.9,
+              "h": 4.2,
+              "label": "Nurse to Patient mode",
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "lingo-p2n"
+                },
+                {
+                  "action": "showLayer",
+                  "layer": "lingo-n2p"
+                }
+              ]
+            },
+            {
+              "id": "lingo-tab-p2n-p2n",
+              "type": "text",
+              "content": "",
+              "style": "lingo-tab",
+              "x": 50,
+              "y": 19.3,
+              "enter": "none",
+              "w": 7.9,
+              "h": 4.2,
+              "label": "Patient to Nurse mode",
+              "onClick": []
+            },
+            {
+              "id": "lingo-note-p2n",
+              "type": "text",
+              "content": "[PLACEHOLDER: Lingo interface, still in development]",
+              "style": "lingo-note",
+              "x": 35,
+              "y": 71,
+              "enter": "none",
+              "w": 30
+            },
+            {
+              "id": "lingo-p2n-return",
+              "type": "button",
+              "label": "RETURN",
+              "x": 50,
+              "y": 82,
+              "center": true,
+              "className": "desk-return",
+              "enter": "fade",
+              "delay": 0.2,
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "lingo-p2n"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "clara-call",
+          "label": "Call with Clara",
+          "modal": true,
+          "closeButton": false,
+          "className": "desk-pop",
+          "elements": [
+            {
+              "id": "call-card",
+              "type": "text",
+              "content": "<div class=\"who\">On the phone · Clara, Lingo</div><h3>About your next patient: Fatima Al-Hassan</h3>[PLACEHOLDER: Clara’s advice before Fatima.]",
+              "style": "call-card",
+              "x": 20,
+              "y": 26,
+              "enter": "none",
+              "w": 60
+            },
+            {
+              "id": "call-face",
+              "type": "image",
+              "src": "images/clara-icon.png",
+              "alt": "Clara",
+              "x": 21.6,
+              "y": 29,
+              "w": 9,
+              "enter": "zoom-in"
+            },
+            {
+              "id": "call-hangup",
+              "type": "button",
+              "label": "Hang up",
+              "x": 45,
+              "y": 50,
+              "enter": "fade",
+              "delay": 0.3,
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "clara-call"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "hist-elena",
+          "label": "Earlier today: Elena Rodriguez",
+          "modal": true,
+          "closeButton": false,
+          "className": "desk-pop",
+          "elements": [
+            {
+              "id": "elena-card",
+              "type": "text",
+              "content": "<h3>Elena Rodriguez, 45</h3><div class=\"room\">Room 312 · 7:30 AM</div>",
+              "style": "screen-detail",
+              "x": 27,
+              "y": 14,
+              "enter": "none",
+              "w": 46,
+              "h": 33
+            },
+            {
+              "id": "elena-p1_result-success",
+              "type": "text",
+              "content": "<span class=\"k\">Evaluation</span>Lingo was used to establish where the patient was having discomfort. The tool was used correctly.",
+              "style": "screen-row",
+              "x": 29,
+              "y": 31,
+              "enter": "none",
+              "w": 42,
+              "className": "good",
+              "showIf": [
+                {
+                  "var": "p1_result",
+                  "op": "==",
+                  "value": "success"
+                }
+              ]
+            },
+            {
+              "id": "elena-p1_result-interpreter",
+              "type": "text",
+              "content": "<span class=\"k\">Evaluation</span>The interpreter was called for simple conversation, at unnecessary expense.",
+              "style": "screen-row",
+              "x": 29,
+              "y": 31,
+              "enter": "none",
+              "w": 42,
+              "className": "warn",
+              "showIf": [
+                {
+                  "var": "p1_result",
+                  "op": "==",
+                  "value": "interpreter"
+                }
+              ]
+            },
+            {
+              "id": "hist-elena-return",
+              "type": "button",
+              "label": "RETURN",
+              "x": 50,
+              "y": 51,
+              "center": true,
+              "className": "desk-return",
+              "enter": "fade",
+              "delay": 0.2,
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "hist-elena"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "hist-giorgi",
+          "label": "Earlier today: Giorgi Beridze",
+          "modal": true,
+          "closeButton": false,
+          "className": "desk-pop",
+          "elements": [
+            {
+              "id": "giorgi-card",
+              "type": "text",
+              "content": "<h3>Giorgi Beridze, 32</h3><div class=\"room\">Room 318 · 10:15 AM</div>",
+              "style": "screen-detail",
+              "x": 27,
+              "y": 14,
+              "enter": "none",
+              "w": 46,
+              "h": 55
+            },
+            {
+              "id": "giorgi-p2_method-lingo",
+              "type": "text",
+              "content": "<span class=\"k\">First approach</span>Lingo",
+              "style": "screen-row",
+              "x": 29,
+              "y": 31,
+              "enter": "none",
+              "w": 42,
+              "className": "warn",
+              "showIf": [
+                {
+                  "var": "p2_method",
+                  "op": "==",
+                  "value": "lingo"
+                }
+              ]
+            },
+            {
+              "id": "giorgi-p2_method-interpreter",
+              "type": "text",
+              "content": "<span class=\"k\">First approach</span>Called a professional interpreter",
+              "style": "screen-row",
+              "x": 29,
+              "y": 31,
+              "enter": "none",
+              "w": 42,
+              "className": "good",
+              "showIf": [
+                {
+                  "var": "p2_method",
+                  "op": "==",
+                  "value": "interpreter"
+                }
+              ]
+            },
+            {
+              "id": "giorgi-p2_method-gesture",
+              "type": "text",
+              "content": "<span class=\"k\">First approach</span>English and gestures",
+              "style": "screen-row",
+              "x": 29,
+              "y": 31,
+              "enter": "none",
+              "w": 42,
+              "className": "warn",
+              "showIf": [
+                {
+                  "var": "p2_method",
+                  "op": "==",
+                  "value": "gesture"
+                }
+              ]
+            },
+            {
+              "id": "giorgi-p2_cue-rephrase",
+              "type": "text",
+              "content": "<span class=\"k\">When Lingo stopped making sense</span>Rephrased and tried Lingo once more",
+              "style": "screen-row",
+              "x": 29,
+              "y": 42,
+              "enter": "none",
+              "w": 42,
+              "className": "warn",
+              "showIf": [
+                {
+                  "var": "p2_cue",
+                  "op": "==",
+                  "value": "rephrase"
+                }
+              ]
+            },
+            {
+              "id": "giorgi-p2_cue-repeat",
+              "type": "text",
+              "content": "<span class=\"k\">When Lingo stopped making sense</span>Repeated the same question",
+              "style": "screen-row",
+              "x": 29,
+              "y": 42,
+              "enter": "none",
+              "w": 42,
+              "className": "warn",
+              "showIf": [
+                {
+                  "var": "p2_cue",
+                  "op": "==",
+                  "value": "repeat"
+                }
+              ]
+            },
+            {
+              "id": "giorgi-p2_cue-escalate",
+              "type": "text",
+              "content": "<span class=\"k\">When Lingo stopped making sense</span>Stopped and called an interpreter",
+              "style": "screen-row",
+              "x": 29,
+              "y": 42,
+              "enter": "none",
+              "w": 42,
+              "className": "good",
+              "showIf": [
+                {
+                  "var": "p2_cue",
+                  "op": "==",
+                  "value": "escalate"
+                }
+              ]
+            },
+            {
+              "id": "giorgi-outcome",
+              "type": "text",
+              "content": "<span class=\"k\">Outcome</span>[PLACEHOLDER: what happened with Giorgi as a result]",
+              "style": "screen-row",
+              "x": 29,
+              "y": 53,
+              "enter": "none",
+              "w": 42
+            },
+            {
+              "id": "hist-giorgi-return",
+              "type": "button",
+              "label": "RETURN",
+              "x": 50,
+              "y": 73,
+              "center": true,
+              "className": "desk-return",
+              "enter": "fade",
+              "delay": 0.2,
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "hist-giorgi"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "p3-scene",
@@ -896,15 +3289,57 @@
       "choices": [
         {
           "label": "[PLACEHOLDER: best answer: interpreter for medications and fasting plan; Lingo for appointment times and pharmacy location]",
-          "goto": "p3-good"
+          "goto": "p3-good",
+          "do": [
+            {
+              "action": "set",
+              "var": "p3_plan",
+              "value": "split",
+              "if": [
+                {
+                  "var": "p3_plan",
+                  "op": "==",
+                  "value": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "label": "[PLACEHOLDER: plausible but flawed, e.g. wait and have her son explain it tonight]",
-          "goto": "p3-flawed"
+          "goto": "p3-flawed",
+          "do": [
+            {
+              "action": "set",
+              "var": "p3_plan",
+              "value": "flawed",
+              "if": [
+                {
+                  "var": "p3_plan",
+                  "op": "==",
+                  "value": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "label": "[PLACEHOLDER: unsafe option]",
-          "goto": "p3-unsafe"
+          "goto": "p3-unsafe",
+          "do": [
+            {
+              "action": "set",
+              "var": "p3_plan",
+              "value": "unsafe",
+              "if": [
+                {
+                  "var": "p3_plan",
+                  "op": "==",
+                  "value": ""
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -1010,48 +3445,747 @@
     },
     {
       "id": "desk-end",
-      "bg": "images/Desk Setting.png",
-      "overlay": 0.15,
+      "bg": "images/Desk Setting (full).png",
+      "overlay": 0,
       "menuTitle": "End of Shift",
-      "bgAlt": "Your nursing station desk: a computer, a phone, and paperwork.",
+      "bgAlt": "Your desk at the nursing station: a computer, a phone, a notepad, and the Lingo tablet.",
+      "ariaLabel": "Your desk",
       "elements": [
         {
-          "id": "time-stamp",
+          "id": "pc-bar",
           "type": "text",
-          "content": "7:00 PM — End of shift",
-          "style": "label",
-          "x": 5,
-          "y": 6,
-          "enter": "slide-left"
+          "content": "<span>Nursing Station · Patient Queue</span><span>7:00 PM</span>",
+          "style": "screen-bar",
+          "x": 27,
+          "y": 10,
+          "enter": "none",
+          "w": 49.4
         },
         {
-          "id": "desk-hint",
+          "id": "pc-next-label",
           "type": "text",
-          "content": "Explore your desk, then continue.",
-          "style": "body",
-          "x": 5,
-          "y": 14,
-          "w": 40,
+          "content": "Next patient",
+          "style": "screen-label",
+          "x": 29,
+          "y": 17.5,
+          "enter": "none"
+        },
+        {
+          "id": "pc-next",
+          "type": "text",
+          "content": "<b>No more patients today</b>Your shift is over.",
+          "style": "screen-card",
+          "x": 29,
+          "y": 21.5,
+          "enter": "none",
+          "w": 26
+        },
+        {
+          "id": "pc-go",
+          "type": "button",
+          "label": "Finish your shift →",
+          "x": 29,
+          "y": 47,
+          "className": "desk-go",
           "enter": "fade",
-          "delay": 0.4
+          "delay": 0.3,
+          "onClick": [
+            {
+              "action": "goto",
+              "slide": "create-task"
+            }
+          ]
+        },
+        {
+          "id": "pc-hist-label",
+          "type": "text",
+          "content": "Earlier today",
+          "style": "screen-label",
+          "x": 58,
+          "y": 17.5,
+          "enter": "none"
+        },
+        {
+          "id": "pc-hist-elena",
+          "type": "text",
+          "content": "<span>Elena Rodriguez</span><span class=\"tag\">View ▸</span>",
+          "style": "screen-item",
+          "x": 58,
+          "y": 21.5,
+          "enter": "none",
+          "w": 17.5,
+          "label": "Earlier today: Elena Rodriguez. View the results",
+          "onClick": [
+            {
+              "action": "showLayer",
+              "layer": "hist-elena"
+            }
+          ]
+        },
+        {
+          "id": "pc-hist-giorgi",
+          "type": "text",
+          "content": "<span>Giorgi Beridze</span><span class=\"tag\">View ▸</span>",
+          "style": "screen-item",
+          "x": 58,
+          "y": 29,
+          "enter": "none",
+          "w": 17.5,
+          "label": "Earlier today: Giorgi Beridze. View the results",
+          "onClick": [
+            {
+              "action": "showLayer",
+              "layer": "hist-giorgi"
+            }
+          ]
+        },
+        {
+          "id": "pc-hist-fatima",
+          "type": "text",
+          "content": "<span>Fatima Al-Hassan</span><span class=\"tag\">View ▸</span>",
+          "style": "screen-item",
+          "x": 58,
+          "y": 36.5,
+          "enter": "none",
+          "w": 17.5,
+          "label": "Earlier today: Fatima Al-Hassan. View the results",
+          "onClick": [
+            {
+              "action": "showLayer",
+              "layer": "hist-fatima"
+            }
+          ]
         }
       ],
       "hotspots": [
         {
+          "id": "hs-phone",
+          "label": "Phone: call Clara",
+          "tooltip": "Phone: call Clara",
+          "x": "2%",
+          "y": "57%",
+          "w": "22.5%",
+          "h": "33%",
+          "onClick": [
+            {
+              "action": "hideLayer",
+              "layer": "ringing"
+            },
+            {
+              "action": "set",
+              "var": "called_desk3",
+              "value": true
+            },
+            {
+              "action": "showLayer",
+              "layer": "clara-call"
+            }
+          ]
+        },
+        {
           "id": "hs-lingo",
           "label": "Lingo tablet",
           "tooltip": "Lingo tablet",
-          "x": "60%",
-          "y": "60%",
-          "w": "28%",
-          "h": "26%",
-          "popup": {
-            "heading": "Lingo",
-            "text": "[PLACEHOLDER: A look back at how you used Lingo today.]"
-          }
+          "x": "25%",
+          "y": "84%",
+          "w": "15.5%",
+          "h": "13.5%",
+          "onClick": [
+            {
+              "action": "showLayer",
+              "layer": "lingo-n2p"
+            }
+          ]
+        },
+        {
+          "id": "hs-notes",
+          "label": "Notepad",
+          "tooltip": "Notepad",
+          "x": "68%",
+          "y": "78%",
+          "w": "31%",
+          "h": "21.5%",
+          "onClick": [
+            {
+              "action": "showLayer",
+              "layer": "notepad"
+            }
+          ]
         }
       ],
-      "next": "create-task"
+      "layers": [
+        {
+          "id": "notepad",
+          "label": "Notepad",
+          "modal": true,
+          "closeButton": false,
+          "className": "desk-pop",
+          "elements": [
+            {
+              "id": "notepad-page",
+              "type": "text",
+              "content": "<h3>GENERAL NOTES ON USING LINGO</h3><ul><li>Routine communication? → Consider Lingo</li><li>Medical decision required? → Human interpreter</li><li>Emergency? → Best available option + human follow-up</li></ul><div class=\"added\">[PLACEHOLDER: note added after Elena]</div><div class=\"added\">[PLACEHOLDER: note added after Giorgi]</div><div class=\"added\">[PLACEHOLDER: note added after Fatima]</div>",
+              "style": "notepad",
+              "x": 24,
+              "y": 8,
+              "enter": "none",
+              "w": 52
+            },
+            {
+              "id": "notepad-return",
+              "type": "button",
+              "label": "RETURN",
+              "x": 50,
+              "y": 46,
+              "center": true,
+              "className": "desk-return",
+              "enter": "fade",
+              "delay": 0.2,
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "notepad"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "lingo-n2p",
+          "label": "Lingo tablet",
+          "modal": true,
+          "closeButton": false,
+          "className": "desk-pop",
+          "elements": [
+            {
+              "id": "lingo-screen-n2p",
+              "type": "image",
+              "src": "images/Lingo device (Nurse to PT).png",
+              "alt": "The Lingo tablet, Nurse to Patient mode",
+              "x": 39,
+              "y": 9,
+              "w": 22,
+              "enter": "zoom-in"
+            },
+            {
+              "id": "lingo-tab-n2p-n2p",
+              "type": "text",
+              "content": "",
+              "style": "lingo-tab",
+              "x": 42.1,
+              "y": 19.3,
+              "enter": "none",
+              "w": 7.9,
+              "h": 4.2,
+              "label": "Nurse to Patient mode",
+              "onClick": []
+            },
+            {
+              "id": "lingo-tab-n2p-p2n",
+              "type": "text",
+              "content": "",
+              "style": "lingo-tab",
+              "x": 50,
+              "y": 19.3,
+              "enter": "none",
+              "w": 7.9,
+              "h": 4.2,
+              "label": "Patient to Nurse mode",
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "lingo-n2p"
+                },
+                {
+                  "action": "showLayer",
+                  "layer": "lingo-p2n"
+                }
+              ]
+            },
+            {
+              "id": "lingo-note-n2p",
+              "type": "text",
+              "content": "[PLACEHOLDER: Lingo interface, still in development]",
+              "style": "lingo-note",
+              "x": 35,
+              "y": 71,
+              "enter": "none",
+              "w": 30
+            },
+            {
+              "id": "lingo-n2p-return",
+              "type": "button",
+              "label": "RETURN",
+              "x": 50,
+              "y": 82,
+              "center": true,
+              "className": "desk-return",
+              "enter": "fade",
+              "delay": 0.2,
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "lingo-n2p"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "lingo-p2n",
+          "label": "Lingo tablet",
+          "modal": true,
+          "closeButton": false,
+          "className": "desk-pop",
+          "elements": [
+            {
+              "id": "lingo-screen-p2n",
+              "type": "image",
+              "src": "images/Lingo device (PT to Nurse).png",
+              "alt": "The Lingo tablet, Patient to Nurse mode",
+              "x": 39,
+              "y": 9,
+              "w": 22,
+              "enter": "zoom-in"
+            },
+            {
+              "id": "lingo-tab-p2n-n2p",
+              "type": "text",
+              "content": "",
+              "style": "lingo-tab",
+              "x": 42.1,
+              "y": 19.3,
+              "enter": "none",
+              "w": 7.9,
+              "h": 4.2,
+              "label": "Nurse to Patient mode",
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "lingo-p2n"
+                },
+                {
+                  "action": "showLayer",
+                  "layer": "lingo-n2p"
+                }
+              ]
+            },
+            {
+              "id": "lingo-tab-p2n-p2n",
+              "type": "text",
+              "content": "",
+              "style": "lingo-tab",
+              "x": 50,
+              "y": 19.3,
+              "enter": "none",
+              "w": 7.9,
+              "h": 4.2,
+              "label": "Patient to Nurse mode",
+              "onClick": []
+            },
+            {
+              "id": "lingo-note-p2n",
+              "type": "text",
+              "content": "[PLACEHOLDER: Lingo interface, still in development]",
+              "style": "lingo-note",
+              "x": 35,
+              "y": 71,
+              "enter": "none",
+              "w": 30
+            },
+            {
+              "id": "lingo-p2n-return",
+              "type": "button",
+              "label": "RETURN",
+              "x": 50,
+              "y": 82,
+              "center": true,
+              "className": "desk-return",
+              "enter": "fade",
+              "delay": 0.2,
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "lingo-p2n"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "clara-call",
+          "label": "Call with Clara",
+          "modal": true,
+          "closeButton": false,
+          "className": "desk-pop",
+          "elements": [
+            {
+              "id": "call-card",
+              "type": "text",
+              "content": "<div class=\"who\">On the phone · Clara, Lingo</div><h3>End of shift</h3>[PLACEHOLDER: Clara’s end-of-shift check-in.]",
+              "style": "call-card",
+              "x": 20,
+              "y": 26,
+              "enter": "none",
+              "w": 60
+            },
+            {
+              "id": "call-face",
+              "type": "image",
+              "src": "images/clara-icon.png",
+              "alt": "Clara",
+              "x": 21.6,
+              "y": 29,
+              "w": 9,
+              "enter": "zoom-in"
+            },
+            {
+              "id": "call-hangup",
+              "type": "button",
+              "label": "Hang up",
+              "x": 45,
+              "y": 50,
+              "enter": "fade",
+              "delay": 0.3,
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "clara-call"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "hist-elena",
+          "label": "Earlier today: Elena Rodriguez",
+          "modal": true,
+          "closeButton": false,
+          "className": "desk-pop",
+          "elements": [
+            {
+              "id": "elena-card",
+              "type": "text",
+              "content": "<h3>Elena Rodriguez, 45</h3><div class=\"room\">Room 312 · 7:30 AM</div>",
+              "style": "screen-detail",
+              "x": 27,
+              "y": 14,
+              "enter": "none",
+              "w": 46,
+              "h": 33
+            },
+            {
+              "id": "elena-p1_result-success",
+              "type": "text",
+              "content": "<span class=\"k\">Evaluation</span>Lingo was used to establish where the patient was having discomfort. The tool was used correctly.",
+              "style": "screen-row",
+              "x": 29,
+              "y": 31,
+              "enter": "none",
+              "w": 42,
+              "className": "good",
+              "showIf": [
+                {
+                  "var": "p1_result",
+                  "op": "==",
+                  "value": "success"
+                }
+              ]
+            },
+            {
+              "id": "elena-p1_result-interpreter",
+              "type": "text",
+              "content": "<span class=\"k\">Evaluation</span>The interpreter was called for simple conversation, at unnecessary expense.",
+              "style": "screen-row",
+              "x": 29,
+              "y": 31,
+              "enter": "none",
+              "w": 42,
+              "className": "warn",
+              "showIf": [
+                {
+                  "var": "p1_result",
+                  "op": "==",
+                  "value": "interpreter"
+                }
+              ]
+            },
+            {
+              "id": "hist-elena-return",
+              "type": "button",
+              "label": "RETURN",
+              "x": 50,
+              "y": 51,
+              "center": true,
+              "className": "desk-return",
+              "enter": "fade",
+              "delay": 0.2,
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "hist-elena"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "hist-giorgi",
+          "label": "Earlier today: Giorgi Beridze",
+          "modal": true,
+          "closeButton": false,
+          "className": "desk-pop",
+          "elements": [
+            {
+              "id": "giorgi-card",
+              "type": "text",
+              "content": "<h3>Giorgi Beridze, 32</h3><div class=\"room\">Room 318 · 10:15 AM</div>",
+              "style": "screen-detail",
+              "x": 27,
+              "y": 14,
+              "enter": "none",
+              "w": 46,
+              "h": 55
+            },
+            {
+              "id": "giorgi-p2_method-lingo",
+              "type": "text",
+              "content": "<span class=\"k\">First approach</span>Lingo",
+              "style": "screen-row",
+              "x": 29,
+              "y": 31,
+              "enter": "none",
+              "w": 42,
+              "className": "warn",
+              "showIf": [
+                {
+                  "var": "p2_method",
+                  "op": "==",
+                  "value": "lingo"
+                }
+              ]
+            },
+            {
+              "id": "giorgi-p2_method-interpreter",
+              "type": "text",
+              "content": "<span class=\"k\">First approach</span>Called a professional interpreter",
+              "style": "screen-row",
+              "x": 29,
+              "y": 31,
+              "enter": "none",
+              "w": 42,
+              "className": "good",
+              "showIf": [
+                {
+                  "var": "p2_method",
+                  "op": "==",
+                  "value": "interpreter"
+                }
+              ]
+            },
+            {
+              "id": "giorgi-p2_method-gesture",
+              "type": "text",
+              "content": "<span class=\"k\">First approach</span>English and gestures",
+              "style": "screen-row",
+              "x": 29,
+              "y": 31,
+              "enter": "none",
+              "w": 42,
+              "className": "warn",
+              "showIf": [
+                {
+                  "var": "p2_method",
+                  "op": "==",
+                  "value": "gesture"
+                }
+              ]
+            },
+            {
+              "id": "giorgi-p2_cue-rephrase",
+              "type": "text",
+              "content": "<span class=\"k\">When Lingo stopped making sense</span>Rephrased and tried Lingo once more",
+              "style": "screen-row",
+              "x": 29,
+              "y": 42,
+              "enter": "none",
+              "w": 42,
+              "className": "warn",
+              "showIf": [
+                {
+                  "var": "p2_cue",
+                  "op": "==",
+                  "value": "rephrase"
+                }
+              ]
+            },
+            {
+              "id": "giorgi-p2_cue-repeat",
+              "type": "text",
+              "content": "<span class=\"k\">When Lingo stopped making sense</span>Repeated the same question",
+              "style": "screen-row",
+              "x": 29,
+              "y": 42,
+              "enter": "none",
+              "w": 42,
+              "className": "warn",
+              "showIf": [
+                {
+                  "var": "p2_cue",
+                  "op": "==",
+                  "value": "repeat"
+                }
+              ]
+            },
+            {
+              "id": "giorgi-p2_cue-escalate",
+              "type": "text",
+              "content": "<span class=\"k\">When Lingo stopped making sense</span>Stopped and called an interpreter",
+              "style": "screen-row",
+              "x": 29,
+              "y": 42,
+              "enter": "none",
+              "w": 42,
+              "className": "good",
+              "showIf": [
+                {
+                  "var": "p2_cue",
+                  "op": "==",
+                  "value": "escalate"
+                }
+              ]
+            },
+            {
+              "id": "giorgi-outcome",
+              "type": "text",
+              "content": "<span class=\"k\">Outcome</span>[PLACEHOLDER: what happened with Giorgi as a result]",
+              "style": "screen-row",
+              "x": 29,
+              "y": 53,
+              "enter": "none",
+              "w": 42
+            },
+            {
+              "id": "hist-giorgi-return",
+              "type": "button",
+              "label": "RETURN",
+              "x": 50,
+              "y": 73,
+              "center": true,
+              "className": "desk-return",
+              "enter": "fade",
+              "delay": 0.2,
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "hist-giorgi"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "hist-fatima",
+          "label": "Earlier today: Fatima Al-Hassan",
+          "modal": true,
+          "closeButton": false,
+          "className": "desk-pop",
+          "elements": [
+            {
+              "id": "fatima-card",
+              "type": "text",
+              "content": "<h3>Fatima Al-Hassan, 58</h3><div class=\"room\">Room 305 · 2:40 PM</div>",
+              "style": "screen-detail",
+              "x": 27,
+              "y": 14,
+              "enter": "none",
+              "w": 46,
+              "h": 44
+            },
+            {
+              "id": "fatima-p3_plan-split",
+              "type": "text",
+              "content": "<span class=\"k\">Discharge plan</span>Interpreter for medications and fasting; Lingo for routine details",
+              "style": "screen-row",
+              "x": 29,
+              "y": 31,
+              "enter": "none",
+              "w": 42,
+              "className": "good",
+              "showIf": [
+                {
+                  "var": "p3_plan",
+                  "op": "==",
+                  "value": "split"
+                }
+              ]
+            },
+            {
+              "id": "fatima-p3_plan-flawed",
+              "type": "text",
+              "content": "<span class=\"k\">Discharge plan</span>[PLACEHOLDER: short label for the flawed option]",
+              "style": "screen-row",
+              "x": 29,
+              "y": 31,
+              "enter": "none",
+              "w": 42,
+              "className": "warn",
+              "showIf": [
+                {
+                  "var": "p3_plan",
+                  "op": "==",
+                  "value": "flawed"
+                }
+              ]
+            },
+            {
+              "id": "fatima-p3_plan-unsafe",
+              "type": "text",
+              "content": "<span class=\"k\">Discharge plan</span>[PLACEHOLDER: short label for the unsafe option]",
+              "style": "screen-row",
+              "x": 29,
+              "y": 31,
+              "enter": "none",
+              "w": 42,
+              "className": "warn",
+              "showIf": [
+                {
+                  "var": "p3_plan",
+                  "op": "==",
+                  "value": "unsafe"
+                }
+              ]
+            },
+            {
+              "id": "fatima-outcome",
+              "type": "text",
+              "content": "<span class=\"k\">Outcome</span>[PLACEHOLDER: what happened with Fatima as a result]",
+              "style": "screen-row",
+              "x": 29,
+              "y": 42,
+              "enter": "none",
+              "w": 42
+            },
+            {
+              "id": "hist-fatima-return",
+              "type": "button",
+              "label": "RETURN",
+              "x": 50,
+              "y": 62,
+              "center": true,
+              "className": "desk-return",
+              "enter": "fade",
+              "delay": 0.2,
+              "onClick": [
+                {
+                  "action": "hideLayer",
+                  "layer": "hist-fatima"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "create-task",

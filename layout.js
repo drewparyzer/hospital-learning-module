@@ -29,6 +29,13 @@ class LayoutEditor {
     for (const slide of engine.module.slides) {
       this.originalSlideData[slide.id] = JSON.parse(JSON.stringify(slide));
     }
+
+    // What's on disk right now (before any localStorage edits are re-applied),
+    // so the panel can say whether there's anything left to save.
+    const alt = new URLSearchParams(location.search).get('module');
+    this.moduleFile = alt ? `${alt}-module.json` : 'module.json';
+    this.savedJSON  = JSON.stringify(engine.module);
+    this.saving     = false;
   }
 
   // ─── Setup ─────────────────────────────────────────────────────────────────
@@ -43,7 +50,14 @@ class LayoutEditor {
     this.addGuides();
     this.initTriggerPanel();
 
+    document.getElementById('layout-save')?.addEventListener('click', () => this.saveToDisk());
     document.getElementById('layout-export')?.addEventListener('click', () => this.exportJSON());
+    // Warn before leaving with edits that aren't in the file yet.
+    window.addEventListener('beforeunload', e => {
+      if (!this.hasUnsaved()) return;
+      e.preventDefault();
+      e.returnValue = '';
+    });
     document.getElementById('lp-play-btn')?.addEventListener('click', () => this.playFromHere());
     document.getElementById('layout-clear')?.addEventListener('click', () => {
       if (!confirm('Clear all saved layout changes? This cannot be undone.')) return;
@@ -114,6 +128,18 @@ class LayoutEditor {
         const oldText = el.textContent;
         if (!newText || newText === oldText) return;
         this.pushUndo();
+        if (el.dataset.legacyText) {
+          // Text box on the slide itself: the words live in the element's content.
+          const def = this.selectedLegacyDef;
+          const elDef = (slide.elements || []).find(d => d === def || (def?.id && d.id === def.id));
+          if (elDef) {
+            elDef.content = newText;
+            if (def !== elDef) def.content = newText;
+            this.saveMod(slide.id, 'elements', JSON.parse(JSON.stringify(slide.elements)));
+            this.engine.renderSlide(slide);
+          }
+          return;
+        }
         el.textContent = newText;
         this.reapplyTextStyle(el, slide);
         if (el.dataset.blockId) {
@@ -138,7 +164,10 @@ class LayoutEditor {
 
     // Clicking on empty stage area: deselect everything
     document.getElementById('stage')?.addEventListener('click', e => {
+      if (this.justMarqueed) { this.justMarqueed = false; return; }
+      if (!e.target.closest('.slide-element, .legacy-choices')) this.clearMultiSel();
       const onEl = e.target.closest('[data-editable-text]') ||
+                   e.target.closest('[data-legacy-text]')   ||
                    e.target.closest('[data-overlay-id]')    ||
                    e.target.closest('[data-hotspot-id]');
       if (!onEl) {
@@ -158,6 +187,9 @@ class LayoutEditor {
         }
       }
     });
+
+    // Drag on empty slide space: draw a box to select several elements at once.
+    document.getElementById('stage')?.addEventListener('mousedown', e => this.startMarquee(e));
 
     // Flow map
     document.getElementById('lp-flow-btn')?.addEventListener('click', () => this.openFlowMap());
@@ -207,6 +239,8 @@ class LayoutEditor {
         this.saveMod(slide.id, `choices.${idx}.label`, newText);
       }
     });
+    document.querySelectorAll('.lp-btn-align').forEach(b =>
+      b.addEventListener('click', () => this.setBtnAlign(b.dataset.align)));
     document.getElementById('lp-btn-text-input')?.addEventListener('keydown', e => {
       if (e.key === 'Enter') e.target.blur();
     });
@@ -283,6 +317,16 @@ class LayoutEditor {
 
     this.loadImages();
 
+    // Ctrl/Cmd+S saves from anywhere, even mid-text-edit: blur first so the
+    // text being typed commits, then save on the next tick.
+    document.addEventListener('keydown', e => {
+      if (e.key !== 's' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      const active = document.activeElement;
+      if (active && active !== document.body) active.blur();
+      setTimeout(() => this.saveToDisk(), 0);
+    }, true);
+
     document.addEventListener('keydown', e => {
       const active = document.activeElement;
       const tag    = active?.tagName;
@@ -298,8 +342,6 @@ class LayoutEditor {
         (e.key === 'z' && (e.ctrlKey || e.metaKey) && e.shiftKey)
       ) {
         e.preventDefault(); this.redo();
-      } else if (e.key === 's' && (e.ctrlKey || e.metaKey)) {
-        e.preventDefault(); this.exportJSON();
       } else if (e.key === 'ArrowLeft' && e.altKey) {
         e.preventDefault(); this.navSlide(-1);
       } else if (e.key === 'ArrowRight' && e.altKey) {
@@ -328,6 +370,23 @@ class LayoutEditor {
     for (const slideId of Object.keys(this.mods)) {
       this.rebuildSlideInEngine(slideId);
     }
+    // Some edits (add/duplicate/delete/rename slide) change the module without
+    // going through saveMod, so re-check the saved/unsaved label regularly.
+    this.updateModCount();
+    setInterval(() => { if (!this.saving) this.updateModCount(); }, 1500);
+
+    // Stale-tab guard: remember which version of the file this tab loaded,
+    // then keep checking. If the file changes on disk (Claude edits it, or
+    // another tab saves) and this tab has nothing unsaved, reload onto the new
+    // version so an old copy can never be saved over it. With unsaved edits,
+    // say so instead; serve.py also refuses the save (409).
+    this.diskVersion = null;
+    this.staleWarned = false;
+    this.fetchDiskVersion().then(v => { this.diskVersion = v; });
+    setInterval(() => this.checkDiskVersion(), 3000);
+
+    // Storyline-style shell (studio.js): ribbon, scenes, timeline, layers.
+    if (window.StudioShell) { this.studio = window._studio = new StudioShell(this); }
   }
 
   addGuides() {
@@ -342,6 +401,7 @@ class LayoutEditor {
   }
 
   onSlideRendered(slide) {
+    this.clearMultiSel();
     this.refreshTriggerPanel(slide);
     this.currentSlide = slide;
     this.selectedOverlayEl = null;
@@ -406,6 +466,7 @@ class LayoutEditor {
     });
 
     this.updateNavButtons();
+    this.studio?.onSlide(slide);
   }
 
   // ─── Slide navigation ──────────────────────────────────────────────────────
@@ -458,6 +519,7 @@ class LayoutEditor {
           el.style.transform = `translate(${btnVal.dx || 0}px, ${btnVal.dy || 0}px)`;
         }
         if (btnVal.width) el.style.width = btnVal.width;
+        this.engine.applyBtnAlign(el, btnVal.align);
       }
     }
 
@@ -730,11 +792,26 @@ class LayoutEditor {
   // ─── Legacy elements (elements-array slides) ───────────────────────────────
 
   makeLegacyDraggable(el, def, slideId) {
+    el._lpDef = def; el._lpSlideId = slideId;
     const DRAG_THRESHOLD = 5;
     el.addEventListener('mousedown', e => {
-      if (e.target.closest('button')) return;
+      // Button elements drag like anything else in the editor (their actions never run here).
+      if (def.type !== 'button' && !def._choices && e.target.closest('button')) return;
+      // While editing text, let clicks place the caret / select text instead of dragging.
+      if (el.isContentEditable || e.target.closest('[contenteditable="true"]')) { e.stopPropagation(); return; }
       e.preventDefault();
       e.stopPropagation();
+
+      // Shift / Ctrl-click: add or remove this element from the multi-selection.
+      if (e.shiftKey || e.ctrlKey || e.metaKey) { this.toggleMultiSel(el, def, slideId); return; }
+      def._prep?.();
+      if (this.multiSel?.has(el)) for (const gd of this.multiSel.values()) gd._prep?.();
+
+      // Dragging one of several selected elements moves them all together.
+      const group = (this.multiSel && this.multiSel.size > 1 && this.multiSel.has(el))
+        ? [...this.multiSel.entries()].filter(([g]) => g.isConnected)
+            .map(([g, gd]) => ({ el: g, def: gd, l: parseFloat(g.style.left), t: parseFloat(g.style.top) }))
+        : null;
 
       const stage  = document.getElementById('stage');
       const sRect  = stage.getBoundingClientRect();
@@ -750,9 +827,25 @@ class LayoutEditor {
           if (Math.sqrt(dx * dx + dy * dy) <= DRAG_THRESHOLD) return;
           moved = true;
           this.pushUndo();
-          gsap.killTweensOf(el);
-          gsap.set(el, { opacity: 1, x: 0, y: 0, scale: 1 });
-          el.classList.add('layout-dragging');
+          for (const g of (group || [{ el }])) {
+            gsap.killTweensOf(g.el);
+            gsap.set(g.el, { opacity: 1, x: 0, y: 0, scale: 1 });
+            g.el.classList.add('layout-dragging');
+          }
+        }
+        if (group) {
+          // Keep the whole group on the slide: limit the move by the members nearest each edge.
+          let ddx = (dx / sRect.width) * 100, ddy = (dy / sRect.height) * 100;
+          const minL = Math.min(...group.map(g => g.l)), maxL = Math.max(...group.map(g => g.l));
+          const minT = Math.min(...group.map(g => g.t)), maxT = Math.max(...group.map(g => g.t));
+          ddx = Math.max(-minL, Math.min(98 - maxL, ddx));
+          ddy = Math.max(-minT, Math.min(98 - maxT, ddy));
+          for (const g of group) {
+            g.el.style.left = (g.l + ddx).toFixed(1) + '%';
+            g.el.style.top  = (g.t + ddy).toFixed(1) + '%';
+          }
+          this.showLegacyInfo(group.length + ' selected', parseFloat(el.style.left), parseFloat(el.style.top));
+          return;
         }
         const nx = Math.max(0, Math.min(98, startL + (dx / sRect.width)  * 100));
         const ny = Math.max(0, Math.min(98, startT + (dy / sRect.height) * 100));
@@ -765,13 +858,33 @@ class LayoutEditor {
         document.removeEventListener('mousemove', onMove);
         document.removeEventListener('mouseup',   onUp);
         el.classList.remove('layout-dragging');
-        if (!moved) { this.selectLegacyEl(el, def, slideId); return; }
-        const nx = parseFloat(el.style.left);
-        const ny = parseFloat(el.style.top);
-        const key = '_el_' + (def.id || def.type);
-        if (!this.mods[slideId]) this.mods[slideId] = {};
-        this.mods[slideId][key] = { x: nx.toFixed(1), y: ny.toFixed(1) };
-        this.persist();
+        if (!moved) { this.clearMultiSel(); this.selectLegacyEl(el, def, slideId); return; }
+        if (group) {
+          const slide = this.engine.slideMap[slideId];
+          for (const g of group) {
+            g.el.classList.remove('layout-dragging');
+            const gx = Math.round(parseFloat(g.el.style.left) * 10) / 10;
+            const gy = Math.round(parseFloat(g.el.style.top)  * 10) / 10;
+            if (g.def._choices) { g.def._save(gx, gy); continue; }
+            const d = (slide?.elements || []).find(x => x === g.def || (g.def.id && x.id === g.def.id));
+            if (d) { d.x = gx; d.y = gy; if (d !== g.def) { g.def.x = gx; g.def.y = gy; } }
+          }
+          if (slide?.elements) this.saveMod(slideId, 'elements', JSON.parse(JSON.stringify(slide.elements)));
+          this.updateModCount();
+          return;
+        }
+        const nx = Math.round(parseFloat(el.style.left) * 10) / 10;
+        const ny = Math.round(parseFloat(el.style.top)  * 10) / 10;
+        if (def._choices) { def._save(nx, ny); this.updateModCount(); return; }
+        // Write the new position into the slide's element list itself, so it is a real,
+        // saveable change (an old '_el_' side-key was ignored by the player and the save).
+        const slide = this.engine.slideMap[slideId];
+        const elDef = (slide?.elements || []).find(d => d === def || (def.id && d.id === def.id));
+        if (elDef) {
+          elDef.x = nx; elDef.y = ny;
+          if (elDef !== def) { def.x = nx; def.y = ny; }
+          this.saveMod(slideId, 'elements', JSON.parse(JSON.stringify(slide.elements)));
+        }
         this.updateModCount();
       };
 
@@ -779,12 +892,63 @@ class LayoutEditor {
       document.addEventListener('mouseup',   onUp);
     });
 
+    // Resize handle for text boxes and bubbles: drag the corner to change
+    // width and height. Saved as w/h (percent of the stage) on the element.
+    let sizeHandle = null;
+    if (def.type === 'text' || def.type === 'typewriter') {
+      sizeHandle = document.createElement('div');
+      sizeHandle.className = 'layout-resize-handle layout-resize-handle--el';
+      sizeHandle.title = 'Drag to resize';
+      sizeHandle.addEventListener('mousedown', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.pushUndo();
+        gsap.killTweensOf(el);
+        gsap.set(el, { opacity: 1, x: 0, y: 0, scale: 1 });
+        const stage  = document.getElementById('stage');
+        const sRect  = stage.getBoundingClientRect();
+        const eRect  = el.getBoundingClientRect();
+        const startX = e.clientX, startY = e.clientY;
+        const startW = eRect.width, startH = eRect.height;
+        el.classList.add('layout-dragging');
+        this.selectLegacyEl(el, def, slideId);
+
+        const onMove = ev => {
+          const w = Math.max(30, startW + (ev.clientX - startX));
+          const h = Math.max(16, startH + (ev.clientY - startY));
+          el.style.width  = ((w / sRect.width)  * 100).toFixed(1) + '%';
+          el.style.height = ((h / sRect.height) * 100).toFixed(1) + '%';
+        };
+        const onUp = () => {
+          document.removeEventListener('mousemove', onMove);
+          document.removeEventListener('mouseup',   onUp);
+          el.classList.remove('layout-dragging');
+          const w = Math.round(parseFloat(el.style.width)  * 10) / 10;
+          const h = Math.round(parseFloat(el.style.height) * 10) / 10;
+          const slide = this.engine.slideMap[slideId];
+          const elDef = (slide?.elements || []).find(d => d === def || (def.id && d.id === def.id));
+          if (elDef) {
+            elDef.w = w; elDef.h = h;
+            if (elDef !== def) { def.w = w; def.h = h; }
+            this.saveMod(slideId, 'elements', JSON.parse(JSON.stringify(slide.elements)));
+          }
+          this.updateModCount();
+        };
+        document.addEventListener('mousemove', onMove);
+        document.addEventListener('mouseup',   onUp);
+      });
+      el.appendChild(sizeHandle);
+    }
+
     if (def.type === 'text') {
       el.addEventListener('dblclick', e => {
         e.stopPropagation();
         e.preventDefault();
         if (el.contentEditable === 'true') return;
-        const origText = el.textContent;
+        // Keep the resize handle out of the text being edited.
+        if (sizeHandle?.parentNode === el) el.removeChild(sizeHandle);
+        const origHTML = el.innerHTML;
+        const isRich = /<[a-z]/i.test(def.content || '');
         el.contentEditable = 'true';
         el.classList.add('layout-editing');
         el.focus();
@@ -793,28 +957,149 @@ class LayoutEditor {
         window.getSelection().removeAllRanges();
         window.getSelection().addRange(range);
 
+        let cancelled = false;
+        const onKey = ev => {
+          if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); el.blur(); }
+          if (ev.key === 'Escape') { cancelled = true; el.blur(); }
+        };
         const commit = () => {
+          el.removeEventListener('keydown', onKey);
           el.contentEditable = 'false';
           el.classList.remove('layout-editing');
-          const newText = el.innerText.trim() || origText;
-          el.textContent = newText;
+          window.getSelection()?.removeAllRanges();
+          queueMicrotask(() => { if (sizeHandle && sizeHandle.parentNode !== el) el.appendChild(sizeHandle); });
+          if (cancelled || el.innerHTML === origHTML) { el.innerHTML = origHTML; return; }
+          // Rich content (bold, spans, line breaks) keeps its markup; plain text stays plain.
+          const newContent = isRich ? el.innerHTML.replace(/(<br\s*\/?>)+$/i, '').trim() : el.innerText.trim();
+          if (!newContent) { el.innerHTML = origHTML; return; }
+          if (!isRich) el.textContent = newContent;
           const slide = this.engine.slideMap[slideId];
           if (slide) {
             const elDef = (slide.elements || []).find(d => d.id === def.id);
             if (elDef) {
-              elDef.content = newText;
-              def.content = newText;
+              this.pushUndo?.();
+              elDef.content = newContent;
+              def.content = newContent;
               this.saveMod(slideId, 'elements', JSON.parse(JSON.stringify(slide.elements)));
             }
           }
         };
         el.addEventListener('blur', commit, { once: true });
-        el.addEventListener('keydown', ev => {
-          if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); el.blur(); }
-          if (ev.key === 'Escape') { el.textContent = origText; el.blur(); }
-        }, { once: true });
+        el.addEventListener('keydown', onKey);
       });
     }
+  }
+
+  // ─── Line choices (the group of lines to pick from) ───────────────────────
+
+  /** The choice lines on a slide move as one object. Their spot is saved as
+   *  the slide's choicesAt {x, y, w} (percent of the slide). */
+  makeChoicesDraggable(wrap, slide) {
+    const slideId = slide.id;
+    const stageRect = () => document.getElementById('stage').getBoundingClientRect();
+    const proxy = {
+      id: 'Line choices', type: 'choices', _choices: true,
+      // A group without a saved spot is centered by a transform; pin it to
+      // left/top percentages first so it can be dragged.
+      _prep: () => {
+        if (wrap.style.left && wrap.classList.contains('choices-at')) return;
+        gsap.killTweensOf(wrap);
+        gsap.set(wrap, { opacity: 1, y: 0 });
+        const s = stageRect(), r = wrap.getBoundingClientRect();
+        gsap.set(wrap, { xPercent: 0, x: 0 });
+        wrap.classList.add('choices-at');
+        wrap.style.left   = ((r.left - s.left) / s.width  * 100).toFixed(1) + '%';
+        wrap.style.top    = ((r.top  - s.top)  / s.height * 100).toFixed(1) + '%';
+        wrap.style.bottom = 'auto';
+        wrap.style.width  = (r.width / s.width * 100).toFixed(1) + '%';
+      },
+      _save: (x, y) => {
+        const live = this.engine.slideMap[slideId] || slide;
+        const w = live.choicesAt?.w ?? Math.round(parseFloat(wrap.style.width) * 10) / 10;
+        this.saveMod(slideId, 'choicesAt', { x, y, w });
+      },
+    };
+    wrap.title = 'Line choices · drag to move · Shift-click to add to a selection';
+    this.makeLegacyDraggable(wrap, proxy, slideId);
+  }
+
+  // ─── Multi-select (several slide elements at once) ────────────────────────
+
+  toggleMultiSel(el, def, slideId) {
+    if (!this.multiSel) this.multiSel = new Map();
+    // Start from whatever single element was already selected.
+    if (!this.multiSel.size && this.selectedLegacyEl && this.selectedLegacyEl !== el && this.selectedLegacyEl.isConnected) {
+      this.multiSel.set(this.selectedLegacyEl, this.selectedLegacyDef);
+      this.selectedLegacyEl.classList.add('lp-multi-selected');
+    }
+    if (this.multiSel.has(el)) { this.multiSel.delete(el); el.classList.remove('lp-multi-selected', 'lp-el-selected'); }
+    else { this.multiSel.set(el, def); el.classList.add('lp-multi-selected'); }
+    this.announceMultiSel();
+  }
+
+  clearMultiSel() {
+    if (!this.multiSel?.size) return;
+    for (const g of this.multiSel.keys()) g.classList.remove('lp-multi-selected');
+    this.multiSel.clear();
+  }
+
+  announceMultiSel() {
+    const n = this.multiSel?.size || 0;
+    if (n > 1) this.setSaveStatus?.(n + ' selected: drag any of them to move together');
+  }
+
+  startMarquee(e) {
+    if (e.button !== 0) return;
+    if (!document.body.classList.contains('layout-mode')) return;
+    if (e.target.closest('.slide-element, .legacy-choices, [data-editable], [data-editable-text], [data-editable-btn], [data-overlay-id], [data-hotspot-id], button, input, textarea, select, .layout-resize-handle, [contenteditable="true"]')) return;
+    const stage = document.getElementById('stage');
+    const sRect = stage.getBoundingClientRect();
+    const x0 = e.clientX, y0 = e.clientY;
+    let box = null;
+    const additive = e.shiftKey || e.ctrlKey || e.metaKey;
+
+    const onMove = ev => {
+      if (!box) {
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
+        box = document.createElement('div');
+        box.className = 'lp-marquee';
+        stage.appendChild(box);
+      }
+      const l = Math.min(x0, ev.clientX), t = Math.min(y0, ev.clientY);
+      const r = Math.max(x0, ev.clientX), b = Math.max(y0, ev.clientY);
+      box.style.left   = ((l - sRect.left) / sRect.width  * 100) + '%';
+      box.style.top    = ((t - sRect.top)  / sRect.height * 100) + '%';
+      box.style.width  = ((r - l) / sRect.width  * 100) + '%';
+      box.style.height = ((b - t) / sRect.height * 100) + '%';
+      box._r = { l, t, r, b };
+    };
+    const onUp = () => {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup',   onUp);
+      if (!box) return;
+      const sel = box._r; box.remove();
+      this.justMarqueed = true;
+      setTimeout(() => { this.justMarqueed = false; }, 0);
+      if (!sel) return;
+      if (!additive) this.clearMultiSel();
+      if (!this.multiSel) this.multiSel = new Map();
+      for (const g of document.querySelectorAll('#stage .slide-element, #stage .legacy-choices')) {
+        if (!g._lpDef) continue;
+        const k = g.getBoundingClientRect();
+        if (k.width === 0 && k.height === 0) continue;
+        const hit = k.left < sel.r && k.right > sel.l && k.top < sel.b && k.bottom > sel.t;
+        if (hit && !this.multiSel.has(g)) { this.multiSel.set(g, g._lpDef); g.classList.add('lp-multi-selected'); }
+      }
+      if (this.multiSel.size === 1) {
+        const [[g, d]] = [...this.multiSel.entries()];
+        this.clearMultiSel();
+        this.selectLegacyEl(g, d, g._lpSlideId);
+      } else {
+        this.announceMultiSel();
+      }
+    };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup',   onUp);
   }
 
   selectLegacyEl(el, def, slideId) {
@@ -830,6 +1115,16 @@ class LayoutEditor {
     this.selectedLegacyDef = def;
     this.selectedLegacySlideId = slideId;
     el.classList.add('lp-el-selected');
+    // Text boxes get the Font controls (alignment, size, color, bold…).
+    if (def.type === 'text' || def.type === 'typewriter') {
+      if (this.selectedTextEl && this.selectedTextEl !== el) this.selectedTextEl.classList.remove('lp-tc-selected');
+      el.dataset.legacyText = '1';
+      this.selectedTextEl = el;
+      this.selectedTextSlide = this.engine.slideMap[slideId];
+      this.refreshTextControls();
+    } else if (this.selectedTextEl?.dataset.legacyText) {
+      this.hideTextControls();
+    }
     document.getElementById('lp-overlay-opts')?.classList.add('hidden');
 
     const panel = document.getElementById('lp-element-opts');
@@ -957,7 +1252,9 @@ class LayoutEditor {
     const labelInput = document.getElementById('tc-label-input');
     if (labelInput) labelInput.value = el.textContent || '';
 
-    const saved = this.mods[slide.id]?.['_textStyles']?.[textProp] || {};
+    const saved = el.dataset.legacyText
+      ? ((slide.elements || []).find(d => d.id === this.selectedLegacyDef?.id)?.textStyle || {})
+      : (this.mods[slide.id]?.['_textStyles']?.[textProp] || {});
     const cs = getComputedStyle(el);
 
     const isBold      = saved.fontWeight === 'bold'   || (saved.fontWeight      == null && parseInt(cs.fontWeight) >= 700);
@@ -1006,6 +1303,22 @@ class LayoutEditor {
     const el    = this.selectedTextEl;
     const slide = this.selectedTextSlide;
     if (!el || !slide) return;
+
+    // Text boxes placed directly on a slide (elements list): the style lives
+    // on the element itself as textStyle, so it saves with the module.
+    if (el.dataset.legacyText && this.selectedLegacyEl === el) {
+      const def   = this.selectedLegacyDef;
+      const elDef = (slide.elements || []).find(d => d === def || (def?.id && d.id === def.id));
+      if (!elDef) return;
+      this.pushUndo();
+      elDef.textStyle = { ...(elDef.textStyle || {}), [cssProp]: val };
+      if (def !== elDef) def.textStyle = { ...elDef.textStyle };
+      el.style[cssProp] = val;
+      this.saveMod(slide.id, 'elements', JSON.parse(JSON.stringify(slide.elements)));
+      this.updateModCount();
+      this.refreshTextControls();
+      return;
+    }
 
     this.pushUndo();
 
@@ -1404,6 +1717,124 @@ class LayoutEditor {
     win?.focus();
   }
 
+  // ─── Save to disk ──────────────────────────────────────────────────────────
+
+  hasUnsaved() {
+    try { return JSON.stringify(this.engine.module) !== this.savedJSON; }
+    catch { return true; }
+  }
+
+  async fetchDiskVersion() {
+    try {
+      const r = await fetch(`/api/version?file=${encodeURIComponent(this.moduleFile)}`, { cache: 'no-store' });
+      const j = await r.json();
+      return j.ok ? j.version : null;
+    } catch { return null; }
+  }
+
+  /** Reload onto the newer file if it changed on disk and nothing here is unsaved. */
+  async checkDiskVersion() {
+    if (this.saving || !this.diskVersion) return;
+    const v = await this.fetchDiskVersion();
+    if (!v || v === this.diskVersion || this.saving) return;
+    if (!this.hasUnsaved()) {
+      const p = new URLSearchParams(location.search);
+      p.set('layout', '');
+      if (this.currentSlide?.id) p.set('slide', this.currentSlide.id);
+      location.href = `${location.pathname}?${p.toString().replace('layout=&', 'layout&').replace(/layout=$/, 'layout')}`;
+      return;
+    }
+    if (!this.staleWarned) {
+      this.staleWarned = true;
+      this.setSaveStatus(
+        `${this.moduleFile} was changed outside this tab. Your edits are kept in this browser: reload this page to apply them to the new version, then save.`, true);
+    }
+  }
+
+  /** Write the module as edited straight to module.json via serve.py's
+   *  /api/save. On success the saved file becomes the new baseline: the
+   *  localStorage edit layer is emptied (it's all in the file now) and the
+   *  undo history restarts from here. If the server can't save (e.g. a plain
+   *  http.server), fall back to downloading a copy. */
+  async saveToDisk() {
+    if (this.saving) return;
+    const btn = document.getElementById('layout-save');
+    const setBtn = (text, cls) => {
+      if (!btn) return;
+      btn.textContent = text;
+      btn.classList.remove('lp-save-ok', 'lp-save-err');
+      if (cls) btn.classList.add(cls);
+    };
+    this.saving = true;
+    setBtn('Saving…');
+    // A null slide property means "removed in the editor": keep it out of the file.
+    for (const s of this.engine.module.slides) {
+      for (const k of Object.keys(s)) if (s[k] === null) delete s[k];
+    }
+    const snapshot = JSON.stringify(this.engine.module, null, 2);
+    let res, info;
+    try {
+      res  = await fetch(`/api/save?file=${encodeURIComponent(this.moduleFile)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Base-Version': this.diskVersion || '' },
+        body: snapshot,
+      });
+      info = await res.json().catch(() => ({}));
+    } catch (e) {
+      info = { error: e.message };
+    }
+    this.saving = false;
+
+    if (res?.status === 409) {
+      setBtn('Not saved: file changed', 'lp-save-err');
+      this.setSaveStatus(
+        `Not saved: ${this.moduleFile} was changed outside this tab (by Claude or another tab), and saving would erase that. ` +
+        'Your edits are still kept in this browser. Reload this page to apply them to the new version, then save.', true);
+      setTimeout(() => setBtn(`Save to ${this.moduleFile}`), 2500);
+      return;
+    }
+
+    if (!res?.ok || !info.ok) {
+      console.warn('Save to disk failed:', res?.status, info);
+      setBtn('Not saved: downloading a copy', 'lp-save-err');
+      this.setSaveStatus(
+        res?.status === 501 || res?.status === 404
+          ? 'Save needs serve.py running. Your edits are still kept in this browser. A copy was downloaded.'
+          : `Save failed (${info.error || res?.status || 'no server'}). Your edits are still kept in this browser. A copy was downloaded.`,
+        true);
+      this.exportJSON();
+      setTimeout(() => setBtn(`Save to ${this.moduleFile}`), 2500);
+      return;
+    }
+
+    // New baseline = what was just written. Only rebaseline if nothing
+    // changed while the request was in flight.
+    if (JSON.stringify(this.engine.module, null, 2) === snapshot) {
+      this.originalSlideData = {};
+      for (const slide of this.engine.module.slides) {
+        this.originalSlideData[slide.id] = JSON.parse(JSON.stringify(slide));
+      }
+      this.mods = {};
+      this.undoStack = [];
+      this.redoStack = [];
+      this.persist();
+      this.updateUndoButtons();
+    }
+    this.savedJSON = JSON.stringify(JSON.parse(snapshot));
+    if (info.version) { this.diskVersion = info.version; this.staleWarned = false; }
+    setBtn('Saved ✓', 'lp-save-ok');
+    setTimeout(() => setBtn(`Save to ${this.moduleFile}`), 1800);
+    this.updateModCount();
+    this.setSaveStatus(`Saved ${info.savedAt}${info.backup ? ' · previous version in .backups/' : ''}`);
+  }
+
+  setSaveStatus(text, isError = false) {
+    const el = document.getElementById('layout-save-status');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.toggle('lp-save-status-err', isError);
+  }
+
   // ─── Export ────────────────────────────────────────────────────────────────
 
   exportJSON() {
@@ -1454,7 +1885,11 @@ class LayoutEditor {
     const el = document.getElementById('layout-mod-count');
     if (!el) return;
     const n = Object.values(this.mods).reduce((sum, m) => sum + Object.keys(m).length, 0);
-    el.textContent = n > 0 ? `${n} change${n !== 1 ? 's' : ''} — export to save` : 'No changes yet';
+    const unsaved = this.hasUnsaved();
+    el.textContent = !unsaved ? 'All changes saved'
+      : n > 0 ? `${n} unsaved change${n !== 1 ? 's' : ''}`
+      : 'Unsaved changes';
+    el.classList.toggle('lp-unsaved', unsaved);
   }
 
   // ─── Helpers ───────────────────────────────────────────────────────────────
@@ -1600,11 +2035,15 @@ class LayoutEditor {
       const slide   = this.engine.slideMap[slideId];
       if (!def || !slide) return;
       this.pushUndo();
-      const key = '_el_' + (def.id || def.type);
-      if (this.mods[slideId]) delete this.mods[slideId][key];
+      // Back to the position the file had when the editor opened.
+      const orig = JSON.parse(this.savedJSON || '{}').slides?.find(x => x.id === slideId)?.elements?.find(d => d.id === def.id);
+      const elDef = (slide.elements || []).find(d => d === def || (def.id && d.id === def.id));
+      if (orig && elDef) {
+        elDef.x = orig.x; elDef.y = orig.y; def.x = orig.x; def.y = orig.y;
+        this.saveMod(slideId, 'elements', JSON.parse(JSON.stringify(slide.elements)));
+      }
       this.selectedLegacyEl.style.left = (def.x ?? 10) + '%';
       this.selectedLegacyEl.style.top  = (def.y ?? 10) + '%';
-      this.persist();
       this.updateModCount();
       return;
     }
@@ -1777,6 +2216,25 @@ class LayoutEditor {
 
     // Populate goto select
     this.populateGotoSelect(document.getElementById('lp-btn-goto'), currentGoto);
+    this.refreshBtnAlign();
+  }
+
+  refreshBtnAlign() {
+    const cur = this.selectedBtnSlide?._btns?.[this.selectedBtnKey]?.align || '';
+    document.querySelectorAll('.lp-btn-align').forEach(b => b.classList.toggle('tc-active', b.dataset.align === cur));
+  }
+
+  /** Align the selected button in its box. Clears any sideways drag offset
+   *  (keeps the vertical one) so the alignment is exact. */
+  setBtnAlign(align) {
+    const el = this.selectedBtnEl, slide = this.selectedBtnSlide, key = this.selectedBtnKey;
+    if (!el || !slide || !key) return;
+    this.pushUndo();
+    const dy = slide._btns?.[key]?.dy || 0;
+    this.mergeBtnMod(slide.id, key, { align, dx: 0, dy });
+    el.style.transform = dy ? `translate(0px, ${dy}px)` : '';
+    this.engine.applyBtnAlign(el, align);
+    this.refreshBtnAlign();
   }
 
   hideBtnWiring() {

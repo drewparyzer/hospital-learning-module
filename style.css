@@ -143,6 +143,7 @@ html, body {
   width: 1280px;
   height: 720px;
   overflow: hidden;
+  overflow: clip;            /* never scrolls (focus on an edge element used to shift the whole scene) */
   transform-origin: top left;
 }
 
@@ -833,11 +834,33 @@ body.layout-mode .lp-el-selected {
 }
 .lp-wiring-row .lp-tc-label { flex-shrink: 0; width: 44px; }
 
-#layout-export {
-  background: var(--navy);
+#layout-save {
+  background: #2f8f5b;
   color: white;
+  font-size: 13px !important;
+  padding: 11px 0 !important;
 }
-#layout-export:hover { background: var(--navy-lt); }
+#layout-save:hover { background: #38a86b; }
+#layout-save.lp-save-ok  { background: #237a4a; }
+#layout-save.lp-save-err { background: #a8452c; }
+
+.lp-save-status {
+  font-size: 11px;
+  line-height: 1.35;
+  color: #8fb7a0;
+  min-height: 0;
+}
+.lp-save-status:empty { display: none; }
+.lp-save-status.lp-save-status-err { color: #ff9a80; }
+
+.lp-mod-count.lp-unsaved { color: #ffcf70; }
+
+#layout-export {
+  background: rgba(255,255,255,0.07);
+  color: #a8c0e0;
+  border: 1px solid #2a3550 !important;
+}
+#layout-export:hover { background: rgba(74,158,255,0.15); color: #c8dcf8; }
 
 .lp-danger {
   background: rgba(180, 40, 40, 0.2);
@@ -1811,3 +1834,176 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   font-size: 1.05rem; line-height: 1.45; font-weight: 600; padding: 4px 6px;
 }
 .text-style-lingo .cursor { color: #2f6fe0; }
+
+/* ── Conditional elements (showIf) ─────────────────────────────────────── */
+.cond-hidden { display: none !important; }
+body.layout-mode .cond-el { outline: 1px dotted rgba(255,200,74,0.8); outline-offset: 2px; }
+
+/* ── Desk hub: computer screen, notepad, Lingo, phone call ─────────────── */
+.text-style-screen-bar {
+  background: #2b4672; color: #e8f1ff; font-size: 0.78rem; font-weight: 700;
+  letter-spacing: 0.12em; text-transform: uppercase; padding: 7px 14px;
+  border-radius: 6px 6px 0 0; display: flex; justify-content: space-between;
+}
+.text-style-screen-label {
+  font-size: 0.68rem; font-weight: 700; letter-spacing: 0.14em;
+  text-transform: uppercase; color: #4a6fa8;
+}
+.text-style-screen-card {
+  background: #eef5ff; border: 2px solid #5b8ee6; border-radius: 10px;
+  padding: 12px 16px; color: #17306b; font-size: 0.95rem; line-height: 1.45;
+}
+.text-style-screen-card b { display: block; font-size: 1.25rem; color: #10275a; margin: 2px 0 4px; }
+.text-style-screen-card .room { color: #4a6fa8; font-weight: 600; font-size: 0.85rem; }
+.text-style-screen-item {
+  background: #ffffff; border: 1.5px solid #b9cff2; border-radius: 8px;
+  padding: 7px 12px; color: #17306b; font-size: 0.85rem; line-height: 1.35;
+  display: flex; justify-content: space-between; gap: 10px; align-items: center;
+}
+.text-style-screen-item .tag { font-size: 0.72rem; font-weight: 700; color: #2f6fe0; white-space: nowrap; }
+.text-style-screen-item.has-trigger:hover,
+.text-style-screen-item.has-trigger:focus-visible { border-color: #2f6fe0; background: #f3f8ff; }
+.text-style-screen-empty { color: #7d93b8; font-size: 0.82rem; font-style: italic; }
+.type-button.desk-go .btn-primary, .desk-go .btn-primary { font-size: 0.95rem; padding: 9px 18px; }
+
+.text-style-screen-detail {
+  background: #f6f9ff; border: 3px solid #5b8ee6; border-radius: 16px; color: #17306b;
+  padding: 24px 28px; font-size: 1rem; line-height: 1.6; box-shadow: 0 16px 50px rgba(0,0,0,0.35);
+}
+.text-style-screen-detail h3 { margin: 0 0 4px; font-size: 1.35rem; color: #10275a; }
+.text-style-screen-detail .room { color: #4a6fa8; font-weight: 600; font-size: 0.85rem; margin-bottom: 12px; }
+.text-style-screen-row {
+  color: #17306b; font-size: 0.98rem; line-height: 1.5; padding: 8px 12px;
+  border-left: 4px solid #5b8ee6; background: #ffffff; border-radius: 0 8px 8px 0;
+}
+.text-style-screen-row .k { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #4a6fa8; display: block; }
+.text-style-screen-row.good { border-left-color: #3f9b6e; }
+.text-style-screen-row.warn { border-left-color: #d08a2c; }
+
+.text-style-notepad {
+  background:
+    linear-gradient(to right, transparent 54px, rgba(214,90,90,0.45) 54px, rgba(214,90,90,0.45) 56px, transparent 56px),
+    repeating-linear-gradient(#fffdf6 0 31px, #b9cff2 31px 32px);
+  color: #1f2f5c; border: 2px solid #1f2f5c; border-radius: 6px;
+  padding: 34px 30px 30px 74px; font-size: 1.05rem; line-height: 32px;
+  box-shadow: 0 16px 50px rgba(0,0,0,0.35); transform: rotate(-1deg);
+  font-family: 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive;
+}
+.text-style-notepad h3 { margin: 0; font-size: 1.05rem; line-height: 32px; letter-spacing: 0.04em; text-decoration: underline; }
+.text-style-notepad ul { margin: 0; padding-left: 18px; }
+.text-style-notepad li { margin: 0; }
+.text-style-notepad .added { color: #2f6fe0; }
+
+.text-style-call-card {
+  background: #f6f9ff; border: 3px solid #2b4672; border-radius: 18px; color: #17306b;
+  padding: 22px 26px 22px 150px; font-size: 1.02rem; line-height: 1.6; min-height: 150px;
+  box-shadow: 0 16px 50px rgba(0,0,0,0.35);
+}
+.text-style-call-card .who { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #4a6fa8; }
+.text-style-call-card h3 { margin: 2px 0 10px; font-size: 1.3rem; color: #10275a; }
+.text-style-desk-toast {
+  background: #2b4672; color: #fff; border-radius: 10px; padding: 10px 16px;
+  font-size: 0.95rem; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,0.3); text-align: center;
+}
+.text-style-ring { aspect-ratio: 1 / 1; pointer-events: none; }
+.text-style-ring::before, .text-style-ring::after {
+  content: ''; position: absolute; inset: 0; border-radius: 50%;
+  border: 7px solid #ffb627; box-shadow: 0 0 18px rgba(255,182,39,0.8);
+  animation: desk-ring 1.4s ease-out infinite;
+}
+.text-style-ring::after { animation-delay: 0.7s; }
+@keyframes desk-ring {
+  0%   { transform: scale(0.6); opacity: 1; }
+  100% { transform: scale(1.3); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .text-style-ring::before, .text-style-ring::after { animation: none; opacity: 0.9; } }
+.text-style-lingo-tab { border-radius: 10px; }
+.text-style-lingo-tab.has-trigger:hover, .text-style-lingo-tab.has-trigger:focus-visible { box-shadow: 0 0 0 3px rgba(47,111,224,0.45); }
+.text-style-lingo-note {
+  color: #e8f1ff; font-size: 0.95rem; line-height: 1.5; text-align: center;
+  background: rgba(16, 28, 54, 0.85); border-radius: 10px; padding: 10px 14px;
+}
+
+.desk-time { color: #2b4672 !important; font-size: 0.8rem !important; background: rgba(255,255,255,0.85); padding: 3px 8px; border-radius: 4px; }
+
+/* ── Patient speech bubble: pops out of the patient's mouth before Lingo fills ── */
+.text-style-speech-pop {
+  background: #ffffff; border: 3px solid #1f2f5c; border-radius: 22px;
+  padding: 10px 0; display: flex; justify-content: center; gap: 7px;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.25); transform-origin: 0% 100%;
+  animation: speech-pop 1.7s ease-out 0.5s both;
+}
+.text-style-speech-pop::after {
+  content: ''; position: absolute; left: 6px; bottom: -14px; width: 0; height: 0;
+  border-left: 0 solid transparent; border-right: 16px solid transparent; border-top: 16px solid #1f2f5c;
+}
+.text-style-speech-pop span {
+  width: 13px; height: 13px; border-radius: 50%; background: #2f6fe0;
+  animation: speech-dot 0.9s ease-in-out infinite;
+}
+.text-style-speech-pop span:nth-child(2) { animation-delay: 0.15s; }
+.text-style-speech-pop span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes speech-pop {
+  0%   { transform: scale(0.1) translate(-20px, 20px); opacity: 0; }
+  18%  { transform: scale(1.08); opacity: 1; }
+  26%  { transform: scale(1); }
+  82%  { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.9) translate(30px, -6px); }
+}
+@keyframes speech-dot { 0%, 100% { transform: translateY(0); opacity: 0.5; } 50% { transform: translateY(-5px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .text-style-speech-pop, .text-style-speech-pop span { animation: none; }
+}
+.legacy-choices.choices-at .choice-btn { text-align: left; }
+.text-style-screen-card.eval-good { border-left: 8px solid #3f9b6e; }
+.text-style-screen-card.eval-warn { border-left: 8px solid #d08a2c; }
+
+#chrome-edit { width: auto !important; padding: 0 12px; font-size: 13px; font-weight: 600; }
+#chrome-edit.hidden { display: none; }
+
+/* Desk pop-ups (phone, Lingo, notepad, history): dim + soften the desk behind */
+.desk-pop .layer-scrim { background: rgba(8, 12, 24, 0.8); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.desk-return .el-button, .desk-return button { min-width: 170px; padding: 12px 34px; font-size: 18px; font-weight: 700; letter-spacing: 0.08em; }
+
+/* Inline text editing: text cursor, not the move cursor */
+body.layout-mode .layout-editing, body.layout-mode .layout-editing * { cursor: text !important; user-select: text; -webkit-user-select: text; }
+/* Lingo's translation bubble: sits left of the tablet, tail pointing back at it */
+.text-style-speech-pop.tail-right { transform-origin: 100% 100%; }
+.text-style-speech-pop.tail-right::after { left: auto; right: 6px; border-right: 0; border-left: 16px solid transparent; }
+/* A piece cut from the background, layered in front: match the slide's 20% black tint */
+.match-tint-20 img, img.match-tint-20 { filter: brightness(0.8); }
+
+/* ── Scene narration card (e.g. "You take Elena's vitals…") ── */
+.text-style-scene-card {
+  background: #ffffff; color: #17306b; border: 3px solid #2b4672; border-radius: 16px;
+  padding: 20px 24px; font-size: 1.1rem; line-height: 1.55;
+  box-shadow: 0 16px 50px rgba(0,0,0,0.35);
+}
+
+/* Resize handle on text boxes / speech bubbles (elements-array slides) */
+body.layout-mode .slide-element:hover > .layout-resize-handle--el,
+body.layout-mode .slide-element.lp-el-selected > .layout-resize-handle--el,
+body.layout-mode .slide-element.layout-dragging > .layout-resize-handle--el { opacity: 1; }
+.layout-resize-handle--el { bottom: -7px; right: -7px; }
+body:not(.layout-mode) .layout-resize-handle--el { display: none; }
+
+/* Multi-select: several slide elements chosen with Shift-click or a drag box */
+body.layout-mode .slide-element.lp-multi-selected {
+  outline: 2px solid #f0b84a !important;
+  box-shadow: 0 0 0 3px rgba(240,184,74,0.22);
+}
+.lp-marquee {
+  position: absolute; z-index: 9999; pointer-events: none;
+  border: 1.5px dashed #7ab4f0; background: rgba(122,180,240,0.12);
+}
+body.layout-mode .legacy-choices { cursor: move; }
+body.layout-mode .legacy-choices:hover { outline: 2px solid rgba(74, 158, 255, 0.6); }
+body.layout-mode .legacy-choices.lp-el-selected { outline: 2px solid #7ab4f0 !important; }
+body.layout-mode .legacy-choices.lp-multi-selected { outline: 2px solid #f0b84a !important; box-shadow: 0 0 0 3px rgba(240,184,74,0.22); }
+body.layout-mode .legacy-choices .choice-btn { cursor: move; }
+
+/* Typewriter: the cursor floats so it never changes where lines break. */
+.tw-cursor { position: absolute; }
+.tw-rest { visibility: hidden; }
+/* Lingo screen text sits centered on the app's text panel. */
+.text-style-lingo { text-align: center; }
