@@ -55,7 +55,7 @@ The desk is the hub between patients (`desk-0` before Elena, `desk-1` before Gio
 | Elena | Understand / Apply | IV-site pain question: Lingo works, verify, document | `p1-*` |
 | Giorgi | Apply / Analyze | Chest pain: Lingo flattens meaning, answers stop matching; escalate; document | `p2-*` |
 | Fatima | Evaluate | Diabetes discharge + Ramadan fasting: sort Lingo vs. interpreter | `p3-*` |
-| Close | Create | Fourth activity at the nurses' desk, possibly using the app (not settled) | `desk-end`, `create-task` |
+| Close | Assessment (Apply–Evaluate) + Create | Clara calls as you reach the desk: Maya, a new night nurse, messages six “what if” questions on the computer (scored, one try each, feedback from Maya plus the rule). Then you type your takeaways, which Maya prints. Mirrors the notes Clara printed for you that morning. | `desk-end`, `a-1`…`a-6`, `create-task` |
 
 Ideation Doc interaction ideas the skeleton already supports:
 - Expressions that can match or clash with what's said, using the sprite set.
@@ -69,7 +69,7 @@ Ideation Doc interaction ideas the skeleton already supports:
 |---|---|---|---|
 | Clara (guide) | Charge nurse, orients you | White coat, headband | `clara-waving.png`, `Clara Standing.png` |
 | **Elena Rodriguez, 45** | One day after gallbladder surgery; asks if her IV-site pain is normal. Lingo handles simple reassurance well; nurse documents. **Success case.** | Red hair, pink top | `patients/elena-*.png` |
-| **Giorgi Beridze, 32** | New chest pain, alone, family on the way. Lingo flattens his description ("heart feels squeezed by a fist" → "chest pressure") and his answers stop matching the questions. Right move: call an interpreter and document why. **Escalation case.** | Bald, beard, collared shirt | `patients/giorgi-*.png` |
+| **Giorgi Beridze, 44** | New chest pain, alone, family on the way. Lingo flattens his description ("heart feels squeezed by a fist" → "chest pressure") and his answers stop matching the questions. Right move: call an interpreter and document why. **Escalation case.** | Bald, beard, collared shirt | `patients/giorgi-*.png` |
 | **Fatima Al-Hassan, 58** | Discharge: complicated diabetes instructions, multiple meds, Ramadan fasting to plan around. Son speaks English but works nights. Nurse sorts what Lingo can handle (appointment times, pharmacy location) from what needs a human interpreter. **Judgment case.** | Black hijab | `patients/fatima-*.png` |
 
 Each patient has six expressions: angry, confused, happy, relieved, animated, pain.
@@ -87,8 +87,12 @@ From iCloud Notes, 4/29/26 (the same day the assets were made):
 - Title: "Can you successfully bridge the language gap with AI-driven translation technologies?"
 - Body: "Your hospital is rolling out a new AI-driven translation tool."
 
+## Accessibility notes
+
+- The 22 slides that advance on their own (the three room entrances, and the Lingo slides after each line the learner picks) are exempt from WCAG 2.2.1 (Timing Adjustable): the entrances have no text, and the Lingo slides show only the line the learner just chose, while the language-support badge also appears on the untimed reply slides. Nothing a learner needs is lost if a slide moves on. Each carries `"autoAdvanceOk"` with its reason (Drew, 12/26).
+
 ## Open questions for Drew
 
-1. **The Create task:** what the learner builds at the desk (possibly with the app).
+1. ~~The Create task~~ settled 12/23: takeaways typed for Maya on the desk computer.
 2. **Audio** for the invented languages: source and format.
 3. **Elena's Lingo flow:** the skeleton has her ask first (Patient→Nurse screen) and then has you reassure her (Nurse→Patient). Swap the order if you'd rather the nurse speak first.

@@ -49,6 +49,8 @@ class LayoutEditor {
 
     this.addGuides();
     this.initTriggerPanel();
+    // Start recording undo steps once setup (and re-applied edits) is done.
+    setTimeout(() => this.initUndoWatch(), 0);
 
     document.getElementById('layout-save')?.addEventListener('click', () => this.saveToDisk());
     document.getElementById('layout-export')?.addEventListener('click', () => this.exportJSON());
@@ -335,11 +337,17 @@ class LayoutEditor {
       if ((tag === 'INPUT' || tag === 'TEXTAREA') && !isRange) return;
       if (active?.contentEditable === 'true') return;
 
-      if (e.key === 'z' && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
+      // Text highlighted on the stage without double-clicking first: switch
+      // that text into editing (keeping the highlight) and apply the key to it,
+      // instead of ignoring the key or deleting the whole object.
+      if (this.editHighlightedText(e)) return;
+
+      const k = e.key.toLowerCase();   // Caps Lock gives 'Z'
+      if (k === 'z' && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
         e.preventDefault(); this.undo();
       } else if (
-        (e.key === 'y' && (e.ctrlKey || e.metaKey)) ||
-        (e.key === 'z' && (e.ctrlKey || e.metaKey) && e.shiftKey)
+        (k === 'y' && (e.ctrlKey || e.metaKey)) ||
+        (k === 'z' && (e.ctrlKey || e.metaKey) && e.shiftKey)
       ) {
         e.preventDefault(); this.redo();
       } else if (e.key === 'ArrowLeft' && e.altKey) {
@@ -789,6 +797,119 @@ class LayoutEditor {
     el.appendChild(handle);
   }
 
+  // ─── Smart guides (alignment + equal spacing while dragging) ───────────────
+
+  /** Boxes (in % of the slide) the dragged element can line up with, plus the slide itself. */
+  collectSnapTargets(exclude, toPct) {
+    const out = [{ l: 0, t: 0, w: 100, h: 100, stage: true }];
+    const nodes = document.querySelectorAll('#stage .slide-element, #stage .legacy-choices, #stage .hotspot-el');
+    for (const n of nodes) {
+      if (exclude.some(x => x === n || x.contains(n) || n.contains(x))) continue;
+      if (n.closest('.hold-ghost, .react-prev, .lp-guides')) continue;
+      const cs = getComputedStyle(n);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      const r = n.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) continue;
+      out.push(toPct(r));
+    }
+    return out;
+  }
+
+  /** How far to nudge `box` so an edge/center lines up (or it sits midway between neighbours),
+   *  and the guide lines to draw. Returns null when nothing is close. */
+  snapBox(box, targets, sRect) {
+    const thrX = 6 / sRect.width * 100, thrY = 6 / sRect.height * 100;
+    const xsOf = b => [b.l, b.l + b.w / 2, b.l + b.w];
+    const ysOf = b => [b.t, b.t + b.h / 2, b.t + b.h];
+    let bx = null, by = null;   // best alignment per axis: { d }
+    for (const t of targets) {
+      const bxs = xsOf(box), txs = t.stage ? [50] : xsOf(t);
+      for (const v of bxs) for (const tv of txs) {
+        const d = tv - v;
+        if (Math.abs(d) <= thrX && (!bx || Math.abs(d) < Math.abs(bx.d))) bx = { d };
+      }
+      const bys = ysOf(box), tys = t.stage ? [50] : ysOf(t);
+      for (const v of bys) for (const tv of tys) {
+        const d = tv - v;
+        if (Math.abs(d) <= thrY && (!by || Math.abs(d) < Math.abs(by.d))) by = { d };
+      }
+    }
+    let dx = bx ? bx.d : 0, dy = by ? by.d : 0;
+    const guides = [];
+    const fmt = v => Math.round(v / 100 * STAGE_W) + 'px';
+    const fmtY = v => Math.round(v / 100 * STAGE_H) + 'px';
+    // Not aligned on an axis? Try "centered between the neighbours on either side".
+    const others = targets.filter(t => !t.stage);
+    if (!bx) {
+      const b = { ...box, t: box.t + dy };
+      const band = others.filter(t => t.t < b.t + b.h && t.t + t.h > b.t);
+      const L = band.filter(t => t.l + t.w <= b.l + thrX).sort((p, q) => (q.l + q.w) - (p.l + p.w))[0];
+      const R = band.filter(t => t.l >= b.l + b.w - thrX).sort((p, q) => p.l - q.l)[0];
+      if (L && R) {
+        const gl = b.l - (L.l + L.w), gr = R.l - (b.l + b.w);
+        if (gl > 0 && gr > 0 && Math.abs(gl - gr) <= thrX * 2) {
+          dx = (gr - gl) / 2;
+          const g = (gl + gr) / 2, y = Math.max(L.t, R.t, b.t) + 1.5;
+          guides.push({ kind: 'gap-h', x1: L.l + L.w, x2: L.l + L.w + g, y, label: fmt(g) },
+                      { kind: 'gap-h', x1: R.l - g,   x2: R.l,           y, label: fmt(g) });
+        }
+      }
+    }
+    if (!by) {
+      const b = { ...box, l: box.l + dx };
+      const band = others.filter(t => t.l < b.l + b.w && t.l + t.w > b.l);
+      const T = band.filter(t => t.t + t.h <= b.t + thrY).sort((p, q) => (q.t + q.h) - (p.t + p.h))[0];
+      const B = band.filter(t => t.t >= b.t + b.h - thrY).sort((p, q) => p.t - q.t)[0];
+      if (T && B) {
+        const gt = b.t - (T.t + T.h), gb = B.t - (b.t + b.h);
+        if (gt > 0 && gb > 0 && Math.abs(gt - gb) <= thrY * 2) {
+          dy = (gb - gt) / 2;
+          const g = (gt + gb) / 2, x = Math.max(T.l, B.l, b.l) + 1.5;
+          guides.push({ kind: 'gap-v', y1: T.t + T.h, y2: T.t + T.h + g, x, label: fmtY(g) },
+                      { kind: 'gap-v', y1: B.t - g,   y2: B.t,           x, label: fmtY(g) });
+        }
+      }
+    }
+    if (!dx && !dy && !guides.length && !bx && !by) return null;
+    // Lines for everything the snapped box now lines up with.
+    const s = { ...box, l: box.l + dx, t: box.t + dy };
+    const eps = 0.08, seenV = new Map(), seenH = new Map();
+    for (const t of targets) {
+      for (const v of xsOf(s)) for (const tv of (t.stage ? [50] : xsOf(t))) {
+        if (Math.abs(tv - v) > eps) continue;
+        const k = tv.toFixed(2), y1 = t.stage ? 0 : Math.min(t.t, s.t), y2 = t.stage ? 100 : Math.max(t.t + t.h, s.t + s.h);
+        const cur = seenV.get(k);
+        seenV.set(k, { kind: t.stage ? 'stage-v' : 'v', x: tv, y1: Math.min(y1, cur?.y1 ?? y1), y2: Math.max(y2, cur?.y2 ?? y2) });
+      }
+      for (const v of ysOf(s)) for (const tv of (t.stage ? [50] : ysOf(t))) {
+        if (Math.abs(tv - v) > eps) continue;
+        const k = tv.toFixed(2), x1 = t.stage ? 0 : Math.min(t.l, s.l), x2 = t.stage ? 100 : Math.max(t.l + t.w, s.l + s.w);
+        const cur = seenH.get(k);
+        seenH.set(k, { kind: t.stage ? 'stage-h' : 'h', y: tv, x1: Math.min(x1, cur?.x1 ?? x1), x2: Math.max(x2, cur?.x2 ?? x2) });
+      }
+    }
+    guides.push(...seenV.values(), ...seenH.values());
+    return { dx, dy, guides };
+  }
+
+  drawGuides(guides) {
+    const stage = document.getElementById('stage');
+    let host = stage?.querySelector(':scope > .lp-guides');
+    if (!guides.length) { host?.remove(); return; }
+    if (!host) { host = document.createElement('div'); host.className = 'lp-guides'; stage.appendChild(host); }
+    host.innerHTML = '';
+    for (const g of guides) {
+      const d = document.createElement('div');
+      d.className = 'lp-guide lp-guide--' + g.kind;
+      if (g.kind === 'v' || g.kind === 'stage-v') Object.assign(d.style, { left: g.x + '%', top: g.y1 + '%', height: (g.y2 - g.y1) + '%' });
+      else if (g.kind === 'h' || g.kind === 'stage-h') Object.assign(d.style, { top: g.y + '%', left: g.x1 + '%', width: (g.x2 - g.x1) + '%' });
+      else if (g.kind === 'gap-h') Object.assign(d.style, { top: g.y + '%', left: g.x1 + '%', width: (g.x2 - g.x1) + '%' });
+      else if (g.kind === 'gap-v') Object.assign(d.style, { left: g.x + '%', top: g.y1 + '%', height: (g.y2 - g.y1) + '%' });
+      if (g.label) { const lb = document.createElement('span'); lb.textContent = g.label; d.appendChild(lb); }
+      host.appendChild(d);
+    }
+  }
+
   // ─── Legacy elements (elements-array slides) ───────────────────────────────
 
   makeLegacyDraggable(el, def, slideId) {
@@ -820,6 +941,19 @@ class LayoutEditor {
       const startX = e.clientX;
       const startY = e.clientY;
       let moved    = false;
+      // Smart guides: the dragged box (visual rect, in % of the slide) and what it can line up with.
+      const toPct = r => ({ l: (r.left - sRect.left) / sRect.width * 100, t: (r.top - sRect.top) / sRect.height * 100,
+                            w: r.width / sRect.width * 100, h: r.height / sRect.height * 100 });
+      const movers = (group || [{ el, l: startL, t: startT }]);
+      const startBox = (() => {
+        const rs = movers.map(g => g.el.getBoundingClientRect());
+        const l = Math.min(...rs.map(r => r.left)), t = Math.min(...rs.map(r => r.top));
+        const rr = Math.max(...rs.map(r => r.right)), b = Math.max(...rs.map(r => r.bottom));
+        return toPct({ left: l, top: t, width: rr - l, height: b - t });
+      })();
+      // style.left/top vs. where the box actually is (centered elements, groups).
+      const offL = startBox.l - startL, offT = startBox.t - startT;
+      const targets = this.collectSnapTargets(movers.map(g => g.el), toPct);
 
       const onMove = ev => {
         const dx = ev.clientX - startX, dy = ev.clientY - startY;
@@ -838,25 +972,33 @@ class LayoutEditor {
           let ddx = (dx / sRect.width) * 100, ddy = (dy / sRect.height) * 100;
           const minL = Math.min(...group.map(g => g.l)), maxL = Math.max(...group.map(g => g.l));
           const minT = Math.min(...group.map(g => g.t)), maxT = Math.max(...group.map(g => g.t));
-          ddx = Math.max(-minL, Math.min(98 - maxL, ddx));
-          ddy = Math.max(-minT, Math.min(98 - maxT, ddy));
+          const clampX = v => Math.max(-minL, Math.min(98 - maxL, v));
+          const clampY = v => Math.max(-minT, Math.min(98 - maxT, v));
+          ddx = clampX(ddx); ddy = clampY(ddy);
+          const snap = ev.altKey ? null : this.snapBox({ ...startBox, l: startBox.l + ddx, t: startBox.t + ddy }, targets, sRect);
+          if (snap) { ddx = clampX(ddx + snap.dx); ddy = clampY(ddy + snap.dy); }
+          this.drawGuides(snap?.guides || []);
           for (const g of group) {
-            g.el.style.left = (g.l + ddx).toFixed(1) + '%';
-            g.el.style.top  = (g.t + ddy).toFixed(1) + '%';
+            g.el.style.left = (g.l + ddx).toFixed(2) + '%';
+            g.el.style.top  = (g.t + ddy).toFixed(2) + '%';
           }
           this.showLegacyInfo(group.length + ' selected', parseFloat(el.style.left), parseFloat(el.style.top));
           return;
         }
-        const nx = Math.max(0, Math.min(98, startL + (dx / sRect.width)  * 100));
-        const ny = Math.max(0, Math.min(98, startT + (dy / sRect.height) * 100));
-        el.style.left = nx.toFixed(1) + '%';
-        el.style.top  = ny.toFixed(1) + '%';
+        let nx = Math.max(0, Math.min(98, startL + (dx / sRect.width)  * 100));
+        let ny = Math.max(0, Math.min(98, startT + (dy / sRect.height) * 100));
+        const snap = ev.altKey ? null : this.snapBox({ ...startBox, l: nx + offL, t: ny + offT }, targets, sRect);
+        if (snap) { nx = Math.max(0, Math.min(98, nx + snap.dx)); ny = Math.max(0, Math.min(98, ny + snap.dy)); }
+        this.drawGuides(snap?.guides || []);
+        el.style.left = nx.toFixed(2) + '%';
+        el.style.top  = ny.toFixed(2) + '%';
         this.showLegacyInfo(def.id || def.type, nx, ny);
       };
 
       const onUp = () => {
         document.removeEventListener('mousemove', onMove);
         document.removeEventListener('mouseup',   onUp);
+        this.drawGuides([]);
         el.classList.remove('layout-dragging');
         if (!moved) { this.clearMultiSel(); this.selectLegacyEl(el, def, slideId); return; }
         if (group) {
@@ -1140,6 +1282,36 @@ class LayoutEditor {
 
   // ─── Text editing ──────────────────────────────────────────────────────────
 
+  // Called from the global keydown handler. If the learner-designer has
+  // highlighted text on the stage (drag-select) without entering edit mode,
+  // Delete/Backspace/typing should edit that text. Returns true if handled.
+  editHighlightedText(e) {
+    const isDel = e.key === 'Delete' || e.key === 'Backspace';
+    const isChar = e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
+    if (!isDel && !isChar) return false;
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return false;
+    const stage = document.getElementById('stage');
+    const range = sel.getRangeAt(0);
+    const startEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+    if (!stage || !startEl || !stage.contains(startEl) || !stage.contains(range.endContainer)) return false;
+    const host = startEl.closest('[data-editable-text], .overlay-block, [data-overlay-id], .slide-element');
+    if (!host) return false;
+    e.preventDefault();
+    const saved = range.cloneRange();
+    // Every editable text on the stage enters edit mode on double-click.
+    startEl.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, view: window }));
+    const ed = document.activeElement;
+    if (!ed || !ed.isContentEditable || !ed.contains(saved.startContainer) || !ed.contains(saved.endContainer)) {
+      // Couldn't edit this text (or the highlight spans two boxes): leave everything as it was.
+      return true;
+    }
+    sel.removeAllRanges(); sel.addRange(saved);
+    if (isDel) document.execCommand(e.key === 'Delete' ? 'forwardDelete' : 'delete');
+    else document.execCommand('insertText', false, e.key);
+    return true;
+  }
+
   makeTextEditable(el, slide) {
     el.title = 'Click to select · Double-click to edit';
 
@@ -1347,25 +1519,85 @@ class LayoutEditor {
 
   // ─── Undo / Redo ───────────────────────────────────────────────────────────
 
-  pushUndo() {
-    this.undoStack.push(JSON.parse(JSON.stringify(this.mods)));
+  // Undo records the WHOLE editor state (the module, the override layer and
+  // the baseline), so every kind of change is undoable: object edits, text,
+  // triggers, layers, and slide-level actions (add, duplicate, delete, move,
+  // rename). A change is noticed by comparing state after each user action
+  // (pointer up, change, blur, keys) and on a short poll, so tools that forget
+  // to call pushUndo() are still covered.
+  undoState() {
+    return JSON.stringify({ m: this.engine.module, mods: this.mods, o: this.originalSlideData });
+  }
+
+  initUndoWatch() {
+    this.lastState = this.undoState();
+    const soon = () => { clearTimeout(this._cpT); this._cpT = setTimeout(() => this.checkpoint(), 0); };
+    const later = () => { clearTimeout(this._cpT); this._cpT = setTimeout(() => this.checkpoint(), 700); };
+    for (const t of ['pointerup', 'change', 'focusout', 'drop']) document.addEventListener(t, soon, true);
+    for (const t of ['keyup', 'input']) document.addEventListener(t, later, true);
+    setInterval(() => { if (!this._restoring) this.checkpoint(); }, 1500);
+  }
+
+  /** Commit any change since the last recorded state as one undo step. */
+  checkpoint() {
+    if (this._restoring || this.lastState === undefined) return;
+    const cur = this.undoState();
+    if (cur === this.lastState) return;
+    this.undoStack.push(this.lastState);
+    if (this.undoStack.length > 100) this.undoStack.shift();
     this.redoStack = [];
-    if (this.undoStack.length > 50) this.undoStack.shift();
+    this.lastState = cur;
     this.updateUndoButtons();
   }
 
+  // Tools call this just before they change something; it closes off any
+  // pending change so the next one becomes its own undo step.
+  pushUndo() {
+    if (this.lastState === undefined) this.lastState = this.undoState();
+    this.checkpoint();
+  }
+
   undo() {
+    this.checkpoint();
     if (!this.undoStack.length) return;
-    this.redoStack.push(JSON.parse(JSON.stringify(this.mods)));
-    this.mods = this.undoStack.pop();
-    this.afterUndoRedo();
+    this.redoStack.push(this.lastState);
+    this.lastState = this.undoStack.pop();
+    this.restoreState(this.lastState);
   }
 
   redo() {
+    this.checkpoint();
     if (!this.redoStack.length) return;
-    this.undoStack.push(JSON.parse(JSON.stringify(this.mods)));
-    this.mods = this.redoStack.pop();
-    this.afterUndoRedo();
+    this.undoStack.push(this.lastState);
+    this.lastState = this.redoStack.pop();
+    this.restoreState(this.lastState);
+  }
+
+  restoreState(json) {
+    this._restoring = true;
+    try {
+      const { m, mods, o } = JSON.parse(json);
+      const eng = this.engine, mod = eng.module;
+      const curId = this.currentSlide?.id;
+      const curIdx = mod.slides.findIndex(s => s.id === curId);
+      const before = new Set(mod.slides.map(s => s.id));
+      for (const k of Object.keys(mod)) delete mod[k];
+      Object.assign(mod, m);
+      for (const k of Object.keys(eng.slideMap)) delete eng.slideMap[k];
+      for (const sl of mod.slides) eng.slideMap[sl.id] = sl;
+      this.mods = mods || {};
+      this.originalSlideData = o || {};
+      this.persist();
+      this.updateModCount();
+      this.updateUndoButtons();
+      // Land on a slide that came back (undoing a delete), else stay put.
+      const revived = mod.slides.find(s => !before.has(s.id))?.id;
+      const target = revived || (eng.slideMap[curId] ? curId : mod.slides[Math.max(0, Math.min(curIdx, mod.slides.length - 1))]?.id);
+      if (target) eng.goTo(target, { skipHistory: true });
+      window._studio?.refreshAll?.();
+    } finally {
+      this._restoring = false;
+    }
   }
 
   afterUndoRedo() {
@@ -1548,11 +1780,7 @@ class LayoutEditor {
           let input;
           if (f === 'slide') {
             input = document.createElement('select');
-            for (const sl of this.engine.module.slides) {
-              const o = document.createElement('option');
-              o.value = o.textContent = sl.id;
-              input.appendChild(o);
-            }
+            this.fillSlideOptions(input);
           } else if (f === 'layer') {
             input = document.createElement('select');
             for (const l of slide.layers || []) {
@@ -1815,9 +2043,9 @@ class LayoutEditor {
         this.originalSlideData[slide.id] = JSON.parse(JSON.stringify(slide));
       }
       this.mods = {};
-      this.undoStack = [];
-      this.redoStack = [];
       this.persist();
+      // Undo history survives a save; the saved state becomes the current step.
+      this.lastState = this.undoState();
       this.updateUndoButtons();
     }
     this.savedJSON = JSON.stringify(JSON.parse(snapshot));
@@ -2136,7 +2364,8 @@ class LayoutEditor {
     const slides = this.engine.module.slides;
     const slide  = this.currentSlide;
     if (!slide || slides.length <= 1) return;
-    if (!confirm(`Delete "${slide.id}"? This cannot be undone.`)) return;
+    if (!confirm(`Delete "${slide.id}"? (Ctrl+Z undoes this.)`)) return;
+    this.pushUndo();
 
     const idx = slides.findIndex(s => s.id === slide.id);
     slides.splice(idx, 1);
@@ -2244,16 +2473,44 @@ class LayoutEditor {
     this.selectedBtnSlide = null;
   }
 
+  /** Slides numbered like the Scenes panel ("2.1", "2.2", …), grouped by scene.
+   *  A new scene starts at the first slide and at every slide with a menuTitle. */
+  numberedScenes() {
+    const scenes = [];
+    this.engine.module.slides.forEach((s, i) => {
+      if (i === 0 || s.menuTitle) scenes.push({ title: s.menuTitle || 'Untitled scene', slides: [] });
+      scenes[scenes.length - 1].slides.push(s);
+    });
+    const label = s => window._studio?.slideLabel ? window._studio.slideLabel(s) : s.id;
+    return scenes.map((sc, si) => ({
+      title: `${si + 1}  ${sc.title}`,
+      slides: sc.slides.map((s, i) => {
+        const name = label(s);
+        return { id: s.id, num: `${si + 1}.${i + 1}`, text: `${si + 1}.${i + 1}  ${name.length > 48 ? name.slice(0, 47) + '…' : name}` };
+      }),
+    }));
+  }
+
+  /** Fill a <select> with every slide, numbered and grouped by scene. */
+  fillSlideOptions(select, currentVal, blank) {
+    select.innerHTML = '';
+    if (blank) { const o = document.createElement('option'); o.value = ''; o.textContent = blank; select.appendChild(o); }
+    for (const sc of this.numberedScenes()) {
+      const g = document.createElement('optgroup');
+      g.label = sc.title;
+      for (const s of sc.slides) {
+        const o = document.createElement('option');
+        o.value = s.id; o.textContent = s.text; o.title = s.id;
+        if (s.id === currentVal) o.selected = true;
+        g.appendChild(o);
+      }
+      select.appendChild(g);
+    }
+  }
+
   populateGotoSelect(select, currentVal) {
     if (!select) return;
-    select.innerHTML = '<option value="">(nowhere)</option>';
-    for (const slide of this.engine.module.slides) {
-      const opt = document.createElement('option');
-      opt.value = slide.id;
-      opt.textContent = `${slide.id}  [${slide.type || 'scene'}]`;
-      if (slide.id === currentVal) opt.selected = true;
-      select.appendChild(opt);
-    }
+    this.fillSlideOptions(select, currentVal, '(nowhere)');
   }
 
   setButtonGoto(slideId, btnKey, gotoId) {

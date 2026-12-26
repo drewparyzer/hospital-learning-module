@@ -70,7 +70,9 @@ for (const s of slides) {
   for (const trg of s.triggers || []) {
     for (const a of trg.do || []) {
       if (a.action === 'playAudio' && !a.captions) add('ERROR', at, `playAudio "${a.src}" (trigger ${trg.on}) has no "captions".`);
-      if (trg.on === 'afterDelay' && a.action === 'goto') {
+      // "autoAdvanceOk": "<reason>" marks a timed slide that shows nothing the learner still needs
+      // (no text, or only the line they just chose), so WCAG 2.2.1 doesn't apply.
+      if (trg.on === 'afterDelay' && a.action === 'goto' && !s.autoAdvanceOk) {
         add('WARN', at, `Auto-advances after ${trg.delay ?? 1}s. Learners who need more time can't stop it (WCAG 2.2.1). Prefer a Continue button.`);
       }
     }

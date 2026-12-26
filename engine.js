@@ -111,6 +111,7 @@ class LearningEngine {
     } else {
       this.initChrome();
       if (this.isPreview) this.initPreviewBar();
+      this.preloadImages();
     }
 
     // Deep link (?slide=id) → resume prompt → start slide.
@@ -165,6 +166,10 @@ class LearningEngine {
 
     if (!opts.skipHistory && this.current) this.history.push(this.current.id);
     this.current = slide;
+    // instant: show the slide in its finished state (text already typed, no
+    // speech animation, choices up at once), e.g. returning to a choice point
+    // without replaying what the patient said.
+    this._instant = !!opts.instant && !this.layoutMode;
 
     // Leaving a slide cancels its pending timeline triggers + narration,
     // and closes any open dialog (popup or modal layer).
@@ -357,6 +362,20 @@ class LearningEngine {
         this.renderContent(slide, layer);
         this._held = null;
         this._heldPrev = null;
+        // A held element whose picture changed (e.g. a new expression): keep the old
+        // one showing until the new picture is decoded, then swap in a single frame.
+        for (const [id, old] of heldPrev) {
+          if (old.isConnected) continue;                       // already kept for a delayed reaction
+          const el = layer.querySelector(`.slide-element[data-id="${CSS.escape(id)}"]`);
+          if (!el || !el.querySelector('img') || !this.looksDifferent(old, el)) continue;
+          gsap.killTweensOf(old);
+          gsap.set(old, { opacity: 1 });
+          old.setAttribute('aria-hidden', 'true');
+          old.classList.add('react-prev');
+          el.after(old);
+          gsap.set(el, { opacity: 0 });
+          this.whenImgReady(el).then(() => { if (el.isConnected) gsap.set(el, { opacity: 1 }); old.remove(); });
+        }
         if (this.layoutMode && window._layout) window._layout.onSlideRendered(slide);
         this.afterRender(slide);
         this.prevSlide = slide;
@@ -417,6 +436,7 @@ class LearningEngine {
   }
 
   updateIndicator(slide) {
+    this.updatePreviewBar(slide);
     const el = document.getElementById('slide-indicator');
     if (!el) return;
     const idx   = this.module.slides.findIndex(s => s.id === slide.id) + 1;
@@ -464,6 +484,7 @@ class LearningEngine {
     for (const hs of slide.hotspots) {
       const el = document.createElement('div');
       el.className = 'hotspot-el';
+      if (hs.className) el.classList.add(...String(hs.className).split(/\s+/).filter(Boolean));
       el.dataset.hotspotId = hs.id;
       el.dataset.slide     = slide.id;
       el.style.left   = hs.x || '10%';
@@ -471,11 +492,17 @@ class LearningEngine {
       el.style.width  = hs.w || '20%';
       el.style.height = hs.h || '15%';
 
+      let tip = null;
       if (hs.tooltip) {
-        const tip = document.createElement('div');
-        tip.className = 'hotspot-tooltip';
-        tip.textContent = hs.tooltip;
-        el.appendChild(tip);
+        if (this.layoutMode) {
+          tip = document.createElement('div');
+          tip.className = 'hotspot-tooltip';
+          tip.textContent = hs.tooltip;
+          el.appendChild(tip);
+        } else {
+          // Near the bottom of the slide the tip opens upward so it stays on screen.
+          tip = this.attachTooltip(el, hs.tooltip, parseFloat(hs.y || 0) + parseFloat(hs.h || 0) > 62, null);
+        }
       }
 
       const lbl = document.createElement('div');
@@ -494,6 +521,13 @@ class LearningEngine {
           this.applyState(slide.id, hs.id, 'visited');
         });
         if (hs.popup) el.setAttribute('aria-haspopup', 'dialog');
+        if (tip) el.setAttribute('aria-describedby', tip.id);
+      } else if (tip && !this.layoutMode) {
+        // Tooltip-only hotspot: keyboard users can still tab to it and hear the text.
+        el.setAttribute('tabindex', '0');
+        el.setAttribute('role', 'note');
+        el.setAttribute('aria-label', this.t(hs.tooltip));
+        el.style.cursor = 'help';
       } else {
         el.setAttribute('aria-hidden', 'true');
       }
@@ -804,7 +838,7 @@ class LearningEngine {
       }
       layer.appendChild(wrap);
       gsap.set(wrap, { xPercent: at ? 0 : -50, opacity: 0, y: 20 });
-      gsap.to(wrap, { opacity: 1, y: 0, duration: 0.5, delay: slide.choiceDelay ?? 1.4, ease: 'power2.out' });
+      gsap.to(wrap, { opacity: 1, y: 0, duration: 0.5, delay: this._instant ? 0 : (slide.choiceDelay ?? 1.4), ease: 'power2.out' });
       if (this.layoutMode && window._layout?.makeChoicesDraggable) window._layout.makeChoicesDraggable(wrap, slide);
     }
 
@@ -837,8 +871,29 @@ class LearningEngine {
     switch (def.type) {
       case 'text':
         el.classList.add(`text-style-${def.style || 'body'}`);
-        el.innerHTML = def.content || '';
+        // %var% in element text fills in live (values are HTML-escaped); the editor shows the raw text.
+        if (!this.layoutMode && /%[a-zA-Z0-9_.]+%/.test(def.content || '')) {
+          el.dataset.tplHtml = def.content;
+          el.innerHTML = this.tHtml(def.content);
+        } else {
+          el.innerHTML = def.content || '';
+        }
         break;
+      case 'input': {
+        // A text box the learner types into; what they type is stored in def.saveTo as they type.
+        el.classList.add(`text-style-${def.style || 'input'}`);
+        const box = document.createElement(def.multiline === false ? 'input' : 'textarea');
+        box.className = 'el-input';
+        box.setAttribute('aria-label', def.label || 'Your answer');
+        if (def.placeholder) box.placeholder = def.placeholder;
+        if (def.maxLength) box.maxLength = def.maxLength;
+        box.value = def.saveTo ? String(this.vars[def.saveTo] ?? '') : '';
+        if (def.saveTo) box.dataset.saveTo = def.saveTo;
+        if (this.layoutMode) box.readOnly = true;
+        else if (def.saveTo) box.addEventListener('input', () => this.setVar(def.saveTo, box.value));
+        el.appendChild(box);
+        break;
+      }
       case 'typewriter':
         el.classList.add(`text-style-${def.style || 'chat'}`);
         // Screen readers get the whole line at once, not letter by letter.
@@ -867,8 +922,36 @@ class LearningEngine {
       }
     }
     if (def.className) el.classList.add(...String(def.className).split(/\s+/).filter(Boolean));
+    if (def.live) { el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); }
     if (def.showIf) { el.dataset.showIf = JSON.stringify(def.showIf); this.paintConditional(el); }
+    // Hover/focus/tap tip. Skipped in the editor so it never ends up inside edited text.
+    if (def.tooltip && !this.layoutMode) {
+      el.classList.add('has-tip');
+      this.attachTooltip(el, def.tooltip, (def.y ?? 0) + (def.h ?? 0) > 62,
+                         el.querySelector('button') || el);
+    }
     return el;
+  }
+
+  /** Adds a tooltip that shows on hover, keyboard focus, and tap (touch screens can't hover). */
+  attachTooltip(host, text, above, focusTarget) {
+    const tip = document.createElement('div');
+    tip.className = 'hotspot-tooltip' + (above ? ' tip-above' : '');
+    tip.id = 'tip-' + Math.random().toString(36).slice(2, 9);
+    tip.setAttribute('role', 'tooltip');
+    tip.textContent = this.t(text);
+    host.appendChild(tip);
+    if (focusTarget) {
+      if (focusTarget === host && !host.hasAttribute('tabindex')) host.setAttribute('tabindex', '0');
+      focusTarget.setAttribute('aria-describedby', tip.id);
+    }
+    host.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'touch') return;
+      host.classList.add('tip-open');
+      clearTimeout(host._tipTimer);
+      host._tipTimer = setTimeout(() => host.classList.remove('tip-open'), 2800);
+    });
+    return tip;
   }
 
   /** showIf: [{var, op, value}] (ANDed). Hidden in play mode when false; outlined in layout mode. */
@@ -876,7 +959,13 @@ class LearningEngine {
     let conds;
     try { conds = JSON.parse(el.dataset.showIf || '[]'); } catch { conds = []; }
     if (this.layoutMode) { el.classList.add('cond-el'); el.title = 'Shown only when: ' + conds.map(c => `${c.var} ${c.op || '=='} ${c.value}`).join(' AND '); return; }
+    const wasHidden = el.classList.contains('cond-hidden');
     el.classList.toggle('cond-hidden', !conds.every(c => this.evalCondition(c)));
+    // A text box that appears later (e.g. a second box for revising a note) picks up the current text.
+    if (wasHidden && !el.classList.contains('cond-hidden')) {
+      const box = el.querySelector?.('.el-input[data-save-to]');
+      if (box) box.value = String(this.vars[box.dataset.saveTo] ?? '');
+    }
   }
 
   refreshConditional() {
@@ -886,6 +975,11 @@ class LearningEngine {
   animateEl(el, def) {
     let enter = def.enter ?? 'fade';
     if (this._held?.has(def.id)) enter = 'none';
+    if (this._instant && !el.closest?.('.slide-layer-el')) {
+      enter = 'none';
+      def = { ...def, delay: 0 };
+      if (def.style === 'speech-pop') { el.style.display = 'none'; return; }
+    }
     const delay = def.delay  ?? 0;
     const dur   = def.duration ?? 0.65;
     const cx    = def.center ?? false;
@@ -929,7 +1023,7 @@ class LearningEngine {
     const text   = def.content || '';
     const done = () => { el.dataset.twDone = '1'; el.dispatchEvent(new Event('tw-done')); };
     if (!shown || !rest) return;
-    if (this.reduceMotion) {
+    if (this.reduceMotion || (this._instant && !el.closest('.slide-layer-el'))) {
       shown.textContent = text; rest.textContent = '';
       if (cursor) cursor.style.opacity = 0;
       done();
@@ -952,6 +1046,29 @@ class LearningEngine {
 
   // ─── Delayed reactions (e.g. a patient reacting once a line has appeared) ──
 
+  /** Resolves once the element's picture (if any) is loaded and decoded (max 1.5 s). */
+  whenImgReady(el) {
+    const img = el?.querySelector?.('img');
+    if (!img || !img.getAttribute('src')) return Promise.resolve();
+    const loaded = (img.complete && img.naturalWidth)
+      ? Promise.resolve()
+      : new Promise(res => { img.addEventListener('load', res, { once: true }); img.addEventListener('error', res, { once: true }); });
+    const ready = loaded.then(() => img.decode?.().catch(() => {}));
+    return Promise.race([ready, new Promise(res => setTimeout(res, 1500))]);
+  }
+
+  /** Load and decode every picture the module uses, so sprite swaps are instant. */
+  preloadImages() {
+    const srcs = new Set();
+    const walk = o => {
+      if (typeof o === 'string') { if (/\.(png|webp|jpe?g|gif|svg)$/i.test(o)) srcs.add(o); }
+      else if (Array.isArray(o)) o.forEach(walk);
+      else if (o && typeof o === 'object') Object.values(o).forEach(walk);
+    };
+    walk(this.module);
+    this._preloaded = [...srcs].map(src => { const i = new Image(); i.src = src; i.decode?.().catch(() => {}); return i; });
+  }
+
   looksDifferent(a, b) {
     const src = n => n.querySelector('img')?.getAttribute('src') || '';
     return src(a) !== src(b) || a.style.left !== b.style.left || a.style.top !== b.style.top || a.style.width !== b.style.width;
@@ -970,8 +1087,14 @@ class LearningEngine {
     const go = () => {
       if (fired || !el.isConnected) return;
       fired = true;
-      gsap.to(el,   { opacity: 1, duration: def.reactDuration ?? 0.45, ease: 'power1.inOut' });
-      gsap.to(prev, { opacity: 0, duration: def.reactDuration ?? 0.45, ease: 'power1.inOut', onComplete: () => prev.remove() });
+      // Swap only once the new picture is decoded, so there's never an empty frame.
+      this.whenImgReady(el).then(() => {
+        if (!el.isConnected) return;
+        const dur = def.reactDuration ?? 0.45;
+        if (dur <= 0) { gsap.set(el, { opacity: 1 }); prev.remove(); return; }
+        gsap.to(el,   { opacity: 1, duration: dur, ease: 'power1.inOut' });
+        gsap.to(prev, { opacity: 0, duration: dur, ease: 'power1.inOut', onComplete: () => prev.remove() });
+      });
     };
     const wait = (def.reactDelay ?? 0.3) * 1000;
     const tw = layer.querySelector(`.slide-element[data-id="${CSS.escape(def.reactAfter)}"]`);
@@ -1017,10 +1140,19 @@ class LearningEngine {
     this.refreshConditional();
   }
 
+  /** Like t(), but for HTML element text: values are escaped and line breaks kept. */
+  tHtml(str) {
+    const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/\n/g, '<br>');
+    return String(str || '').replace(/%([a-zA-Z0-9_.]+)%/g, m => { const v = this.t(m); return v === m ? m : esc(v); });
+  }
+
   /** Re-render live %var% text without rebuilding the slide. */
   refreshInterpolated() {
     document.querySelectorAll('[data-tpl]').forEach(el => {
       el.textContent = this.t(el.dataset.tpl);
+    });
+    document.querySelectorAll('[data-tpl-html]').forEach(el => {
+      el.innerHTML = this.tHtml(el.dataset.tplHtml);
     });
   }
 
@@ -1060,11 +1192,11 @@ class LearningEngine {
     for (const a of actions || []) {
       if (a.if && !a.if.every(c => this.evalCondition(c))) continue;
       switch (a.action) {
-        case 'set':        this.setVar(a.var, a.value); break;
+        case 'set':        this.setVar(a.var, a.from != null ? this.vars[a.from] : a.value); break; // "from": copy another variable
         case 'adjust':     this.setVar(a.var, (Number(this.vars[a.var]) || 0) + Number(a.value ?? 1)); break;
         case 'toggle':     this.setVar(a.var, !this.vars[a.var]); break;
         case 'score':      this.updateScore(Number(a.value) || 0); break;
-        case 'goto':       this.goTo(a.slide, { fadeColor: a.fadeColor }); return; // nav ends the list
+        case 'goto':       this.goTo(a.slide, { fadeColor: a.fadeColor, instant: a.instant }); return; // nav ends the list
         case 'back':       this.goBack(); return;
         case 'showLayer':  this.showLayer(slide, a.layer); break;
         case 'hideLayer':  this.hideLayer(a.layer); break;
@@ -1073,13 +1205,32 @@ class LearningEngine {
         case 'stopAudio':  this.stopAudio(); break;
         case 'resetQuiz':  this.quiz = { answers: {}, attempts: {} }; break;
         case 'complete':   this.scorm?.setStatus(a.status || 'completed'); this.persistProgress(); break;
+        case 'checkText': { // run a text-checks.js check on a variable; it returns variables to set
+          const check = (typeof window !== 'undefined' && window.TEXT_CHECKS || {})[a.check];
+          if (!check) { console.warn('Unknown text check', a.check); break; }
+          const result = check(String(this.vars[a.var] ?? '')) || {};
+          for (const [k, v] of Object.entries(result)) if (!k.startsWith('_')) this.setVar(k, v);
+          break;
+        }
+        case 'grade':      // scored answer on a "graded" slide; only the first answer counts
+          if (!this.quiz.answers[slide.id]?.submitted) {
+            const pts = Number(slide.points ?? 10);
+            this.quiz.answers[slide.id] = { chosen: a.choice ?? null, correct: !!a.correct, points: a.correct ? pts : 0, submitted: true };
+            this.persistProgress();
+          }
+          break;
         default: console.warn('Unknown action', a);
       }
     }
   }
 
   goBack() {
-    const prev = this.history.pop();
+    // Skip slides that move on by themselves (e.g. Lingo typing a line), or Back
+    // would land on one and get carried forward again.
+    const autoAdvances = id => (this.module.slides.find(s => s.id === id)?.triggers || [])
+      .some(t => t.on === 'afterDelay' && (t.do || []).some(a => a.action === 'goto'));
+    let prev = this.history.pop();
+    while (prev && autoAdvances(prev) && this.history.length) prev = this.history.pop();
     if (prev) this.goTo(prev, { skipHistory: true });
   }
 
@@ -1094,9 +1245,13 @@ class LearningEngine {
     const host = document.getElementById('slide-layers-host');
     if (!def || !host) return;
     this.hideLayer(layerId); // never double-stack the same layer
+    // A layer that replaces one just closed (e.g. switching Lingo's mode tabs)
+    // appears instantly: no pop-in, so it reads as the same screen changing.
+    const instant = performance.now() - (this._layerHiddenAt || 0) < 80;
 
     const wrap = this.el('div', 'slide-layer-el', { 'data-layer-id': layerId });
     if (def.className) wrap.classList.add(...String(def.className).split(/\s+/).filter(Boolean));
+    if (instant) wrap.classList.add('layer-instant');
     if (def.modal) {
       wrap.classList.add('layer-modal');
       const scrim = this.el('div', 'layer-scrim');
@@ -1113,7 +1268,7 @@ class LearningEngine {
       const el = this.makeEl(elDef);
       this.bindElementTriggers(el, elDef, slide);
       content.appendChild(el);
-      this.animateEl(el, elDef);
+      this.animateEl(el, instant ? { ...elDef, enter: 'none', delay: 0 } : elDef);
     }
     if (def.closeButton !== false && def.modal) {
       const x = this.el('button', 'layer-close', { 'aria-label': 'Close' });
@@ -1122,7 +1277,7 @@ class LearningEngine {
       content.appendChild(x);
     }
     host.appendChild(wrap);
-    this.animateEnter(wrap, def.enter || 'fade');
+    if (!instant) this.animateEnter(wrap, def.enter || 'fade');
     if (!this.layoutMode) {
       const label = this.t(def.label || ({ correct: 'Correct', incorrect: 'Incorrect', tryAgain: 'Try again' })[layerId] || layerId);
       if (def.modal) {
@@ -1146,6 +1301,7 @@ class LearningEngine {
         if (d) { this.closeDialog(d); return; }
       }
       el.remove();
+      this._layerHiddenAt = performance.now();
     });
     if (!document.querySelector('.slide-layer-el')) {
       document.getElementById('slide-layer')?.classList.remove('base-hidden');
@@ -1548,7 +1704,7 @@ class LearningEngine {
     const graded = Object.values(this.quiz.answers).filter(a => a.submitted);
     const points = graded.reduce((s, a) => s + a.points, 0);
     const total = this.module.slides
-      .filter(s => s.type === 'question')
+      .filter(s => s.type === 'question' || s.graded)
       .reduce((s, q) => s + (q.points ?? 10), 0);
     const pct = total > 0 ? Math.round((points / total) * 100) : 0;
     return { points, total, pct, answered: graded.length };
@@ -1594,6 +1750,7 @@ class LearningEngine {
       retry.addEventListener('click', () => {
         if (this.layoutMode) return;
         this.quiz = { answers: {}, attempts: {} };
+        if (slide.onRetry) this.runActions(slide.onRetry.filter(a => a.action !== 'goto'), slide);
         this.goTo(slide.retrySlide);
       });
       row.appendChild(retry);
@@ -1810,8 +1967,35 @@ class LearningEngine {
     const stop = this.el('button', 'preview-stop', { title: 'Stop the preview and go back to the editor (Esc)' });
     stop.textContent = '■ Stop preview (Esc)';
     stop.addEventListener('click', () => this.exitPreview());
-    bar.append(tag, restart, stop);
+    // Which slide this is, numbered the same way as the editor's slide list (scene.slide).
+    const where = this.el('span', 'preview-where', { 'aria-live': 'polite' });
+    const back = this.el('button', 'preview-back', { title: 'Go back to the previous slide' });
+    back.textContent = '← Back';
+    back.addEventListener('click', () => this.goBack());
+    bar.append(tag, where, back, restart, stop);
     document.body.appendChild(bar);
+    if (this.current) this.updatePreviewBar(this.current);
+  }
+
+  /** Editor-style number for a slide: a new scene starts at the first slide and at each menuTitle. */
+  slideNumber(slideId) {
+    let scene = 0, n = 0, title = '';
+    for (const [i, s] of this.module.slides.entries()) {
+      if (i === 0 || s.menuTitle) { scene++; n = 0; title = s.menuTitle || 'Untitled scene'; }
+      n++;
+      if (s.id === slideId) return { num: `${scene}.${n}`, title };
+    }
+    return { num: '?', title: '' };
+  }
+
+  updatePreviewBar(slide) {
+    const bar = document.getElementById('preview-bar');
+    if (!bar || !slide) return;
+    const { num, title } = this.slideNumber(slide.id);
+    const where = bar.querySelector('.preview-where');
+    where.textContent = `Slide ${num} · ${slide.id}`;
+    where.title = title;
+    bar.querySelector('.preview-back').disabled = this.history.length === 0;
   }
 
   /** Stop the preview: close this tab (the editor tab underneath comes back).

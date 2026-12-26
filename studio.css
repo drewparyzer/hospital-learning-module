@@ -220,3 +220,9 @@ body.st-resizing { user-select: none; }
 body.st-resizing-h, body.st-resizing-h * { cursor: col-resize !important; }
 body.st-resizing-v, body.st-resizing-v * { cursor: row-resize !important; }
 body.st-resizing #stage { pointer-events: none; }
+
+/* Scenes panel: inline delete confirmation (Delete key on a slide thumbnail) */
+.st-confirm { margin: 4px 8px 8px; padding: 8px 10px; border: 1px solid #c0453b; border-radius: 6px; background: #2a1517; color: #f3d6d3; font-size: 12px; }
+.st-confirm-msg { margin-bottom: 8px; line-height: 1.35; }
+.st-confirm-row { display: flex; gap: 6px; }
+.st-thumb-item:focus-visible { outline: 2px solid #6fb1ff; outline-offset: -2px; }

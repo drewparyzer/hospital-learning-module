@@ -141,6 +141,8 @@ Conditions: `{ "var": "empathyChoices", "op": ">=", "value": 2 }` — ops
 
 ## Conditional elements, extra classes, button actions
 
+- **`tooltip`**: short text on any element or hotspot. It shows on hover, on keyboard focus, and for a few seconds after a tap (touch screens). Near the bottom of the slide it opens upward. Tooltip-only hotspots are focusable so keyboard and screen-reader users get the text too.
+- **Language support badge**: a `text` element with `"style": "lingo-support"` and `"className"` of `ls-strong`, `ls-medium` or `ls-weak`; the word in its content (STRONG / MEDIUM / WEAK) is what screen readers hear, so change both together.
 - **`showIf`**: `[{var, op, value}]` (ANDed, same ops as action `if`) on any element (slide or layer) or hotspot. In play mode the object is hidden while the conditions are false and re-checked whenever a variable changes. In the layout editor it is always shown, with a dotted outline and a tooltip listing the conditions.
 - **`className`**: extra CSS classes for an element, e.g. `"good"` / `"warn"` on `screen-row` text.
 - **Buttons** (`type: "button"`) accept `onClick` action lists (run on the real `<button>`), as well as the older `goto`.
@@ -224,6 +226,16 @@ Generates `imsmanifest.xml` and writes `dist/<title>-scorm.zip` — a valid
 SCORM 1.2 package (zero dependencies; stored zip) ready to upload to any LMS.
 Excludes dev files (tests, packager, docs, dist itself).
 
+## Graded slides, text boxes, live element text (added 12/23 for the end-of-shift assessment)
+
+- **Graded slide:** any elements slide with `"graded": true` (and `"points"`, default 10) counts toward the results score, like a question slide. Score it from a button or clickable element with `{ "action": "grade", "correct": true|false, "choice": "a" }`. Only the first answer counts until the quiz is reset. Maya's messages (`a-1` … `a-6`) work this way: each option sets `aN` and grades, and `showIf` on `aN` swaps the options for the feedback card.
+- **Text box element:** `{ "type": "input", "saveTo": "var", "label": "…", "placeholder": "…", "maxLength": 600 }` (multi-line; `"multiline": false` for one line). What the learner types is stored in the variable as they type. It's read-only in the editor.
+- **`%var%` in element text** now fills in live in play mode (values are HTML-escaped); the editor shows the raw `%var%`.
+- **Results `onRetry`:** actions run when the learner presses the retry button, after the quiz resets and before going to `retrySlide` (used to clear `a1`–`a6`).
+
+- **`checkText` action:** `{ "action": "checkText", "check": "takeaways", "var": "learnerTakeaways" }` runs a function from `text-checks.js` on the variable and sets every variable it returns. The `takeaways` check sets `tk_medical`, `tk_verify`, `tk_emergency`, `tk_document`, `tk_routine`, `tk_count`, `tk_risky`, `tk_complete`, `mayaReply` and `mayaDone`. It gives coaching only, never a score. Word lists live at the top of `text-checks.js`; test them with `node test-text-checks.js`.
+- **`live: true`** on a text element makes screen readers announce it when it appears (role=status), e.g. Maya's replies.
+
 ## Handy URLs
 
 - `?slide=demo-quiz-1` — deep-link any slide (great for testing)
@@ -256,5 +268,6 @@ Authoring fields:
 | `label` | hotspot, modal layer | Accessible name. |
 | `audio.captions` / `playAudio.captions` | slide audio, playAudio action | A string shown for the whole clip, or cues `[{ "start": 0, "end": 3.2, "text": "…" }]` in seconds. |
 | `meter.label` | module | Name of the score meter (default "Relationship"). |
+| `autoAdvanceOk` | slide | A reason string marking a timed (`afterDelay` goto) slide that shows nothing the learner still needs, so WCAG 2.2.1 (Timing Adjustable) doesn't apply and the checker skips it. Used on the room entrances (no text) and the Lingo slides that only echo the line the learner just chose. |
 
 **Checker:** `node a11y-check.js` lints module.json for missing alt text, missing captions, unlabeled hotspots/drag items, low text contrast (where both colors are set) and timed auto-advance. Errors exit with code 1. Still do a keyboard-only and screen-reader pass (NVDA on Windows is free) before publishing.

@@ -193,6 +193,7 @@ class StudioShell {
     const lh = this.h('div', 'st-pane-head', 'Scenes');
     this.sceneList = this.h('div', 'st-scene-list');
     left.append(lh, this.sceneList);
+    this.sceneList.addEventListener('keydown', e => this.onScenesKey(e));
 
     const center = this.h('div'); center.id = 'st-center';
     this.stageArea = this.h('div'); this.stageArea.id = 'st-stagearea';
@@ -546,11 +547,15 @@ class StudioShell {
   }
 
   slideLabel(s) {
+    const plain = html => { const d = document.createElement('div'); d.innerHTML = String(html ?? ''); return d.textContent.trim(); };
+    // First text a learner would read: skip labels, the Lingo support badge
+    // and empty speech bubbles (the "…" dots).
+    const elText = (s.elements || [])
+      .filter(e => (e.type === 'text' || e.type === 'typewriter') && !['label', 'lingo-support'].includes(e.style))
+      .map(e => plain(e.content)).find(t => t);
     const raw = s.menuTitle || s.card?.title || s.heading || s.question || s.text
-      || s.elements?.find(e => e.type === 'text' && e.style !== 'label')?.content
-      || s.overlays?.find(o => o.type === 'text')?.text || s.id;
-    const d = document.createElement('div'); d.innerHTML = String(raw);
-    return d.textContent.replace(/\[PLACEHOLDER:\s*/, '◌ ').slice(0, 70);
+      || elText || s.overlays?.find(o => o.type === 'text')?.text || s.id;
+    return plain(raw).replace(/\[PLACEHOLDER:\s*/, '◌ ').slice(0, 70);
   }
 
   refreshScenes() {
@@ -591,10 +596,70 @@ class StudioShell {
     });
     list.scrollTop = scroll;
     const curEl = list.querySelector('.st-thumb-item.current');
+    if (curEl && this._wantThumbFocus) curEl.focus();
     if (curEl) {
       const r = curEl.getBoundingClientRect(), lr = list.getBoundingClientRect();
       if (r.top < lr.top || r.bottom > lr.bottom) curEl.scrollIntoView({ block: 'nearest' });
     }
+  }
+
+  // Keyboard in the Scenes panel: Up/Down move between slides, Delete/Backspace
+  // deletes the current slide (after a confirmation).
+  onScenesKey(e) {
+    if (this.sceneList.querySelector('.st-confirm')) return;
+    if (!e.target.closest('.st-thumb-item')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault(); e.stopPropagation();
+      const slides = this.engine.module.slides;
+      const i = slides.findIndex(s => s.id === this.slide?.id) + (e.key === 'ArrowUp' ? -1 : 1);
+      if (i < 0 || i >= slides.length) return;
+      this.engine.goTo(slides[i].id, { skipHistory: true });
+      this.focusCurrentThumb();
+    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault(); e.stopPropagation();
+      this.confirmDeleteSlide();
+    }
+  }
+
+  focusCurrentThumb() {
+    // The list is rebuilt after each slide change, so focus the new thumbnail
+    // once refreshScenes() has run (and again shortly after, as a fallback).
+    this._wantThumbFocus = true;
+    const go = () => { const c = this.sceneList.querySelector('.st-thumb-item.current'); if (c && document.activeElement !== c) c.focus(); };
+    requestAnimationFrame(go); setTimeout(go, 120); setTimeout(() => { go(); this._wantThumbFocus = false; }, 400);
+  }
+
+  confirmDeleteSlide() {
+    const slides = this.engine.module.slides, s = this.slide;
+    if (!s || slides.length <= 1) return;
+    const item = this.sceneList.querySelector('.st-thumb-item.current');
+    if (!item) return;
+    const links = slides.filter(o => o.id !== s.id && JSON.stringify(o).includes(`"${s.id}"`)).length;
+    const box = this.h('div', 'st-confirm');
+    box.setAttribute('role', 'alertdialog');
+    const msg = this.h('div', 'st-confirm-msg', `Delete slide "${s.id}"? (Ctrl+Z undoes this.)` +
+      (links ? ` ${links} other slide${links > 1 ? 's link' : ' links'} to it.` : ''));
+    const yes = this.h('button', 'st-btn st-danger', 'Delete');
+    const no = this.h('button', 'st-btn', 'Cancel');
+    const row = this.h('div', 'st-confirm-row'); row.append(yes, no);
+    box.append(msg, row);
+    item.after(box);
+    const close = () => { box.remove(); this.focusCurrentThumb(); };
+    no.addEventListener('click', close);
+    yes.addEventListener('click', () => {
+      box.remove();
+      const origConfirm = window.confirm;
+      window.confirm = () => true;          // deleteSlide() asks with a native dialog; we already asked
+      try { this.ed.deleteSlide(); } finally { window.confirm = origConfirm; }
+      this.refreshAll?.();
+      this.focusCurrentThumb();
+    });
+    box.addEventListener('keydown', ev => {
+      ev.stopPropagation();
+      if (ev.key === 'Escape') { ev.preventDefault(); close(); }
+    });
+    yes.focus();
   }
 
   // ─── slide operations ──────────────────────────────────────────────────────
