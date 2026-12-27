@@ -2779,69 +2779,32 @@
               "y": 14,
               "enter": "none",
               "w": 46,
-              "h": 46
+              "h": 33.4
             },
             {
-              "id": "elena-p1_result-none",
+              "id": "elena-chart-none",
               "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>No result recorded for this patient in this run.",
+              "content": "<span class=\"k\">Chart note</span>No chart note filed for this patient in this run.",
               "style": "screen-row",
               "x": 29,
               "y": 31,
-              "enter": "none",
               "w": 42,
-              "className": "",
+              "enter": "none",
               "showIf": [
                 {
-                  "var": "p1_result",
-                  "op": "==",
-                  "value": ""
-                }
-              ]
-            },
-            {
-              "id": "elena-p1_result-success",
-              "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>Lingo was used to establish where the patient was having discomfort. The tool was used correctly.",
-              "style": "screen-row",
-              "x": 29,
-              "y": 31,
-              "enter": "none",
-              "w": 42,
-              "className": "good",
-              "showIf": [
-                {
-                  "var": "p1_result",
-                  "op": "==",
-                  "value": "success"
-                }
-              ]
-            },
-            {
-              "id": "elena-p1_result-interpreter",
-              "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>The interpreter was called for simple conversation, at unnecessary expense.",
-              "style": "screen-row",
-              "x": 29,
-              "y": 31,
-              "enter": "none",
-              "w": 42,
-              "className": "warn",
-              "showIf": [
-                {
-                  "var": "p1_result",
-                  "op": "==",
-                  "value": "interpreter"
+                  "var": "p1_chart",
+                  "op": "!=",
+                  "value": "done"
                 }
               ]
             },
             {
               "id": "elena-chart-note",
               "type": "text",
-              "content": "<span class=\"k\">Your chart note</span>Lingo (AI translator, strong language support) used for pain assessment. Pt reports pain at her former IV site on her arm. Pain-relief plan explained via Lingo; pt acknowledged.",
+              "content": "<span class=\"k\">Chart note</span>Lingo (AI translator, strong language support) used for pain assessment. Pt reports pain at her former IV site on her arm. Pain-relief plan explained via Lingo; pt acknowledged.",
               "style": "screen-row",
               "x": 29,
-              "y": 43.6,
+              "y": 31,
               "w": 42,
               "enter": "none",
               "showIf": [
@@ -2857,7 +2820,7 @@
               "type": "button",
               "label": "RETURN",
               "x": 50,
-              "y": 64,
+              "y": 51.4,
               "center": true,
               "className": "desk-return",
               "enter": "fade",
@@ -3307,7 +3270,7 @@
         },
         {
           "label": "Call Interpreter",
-          "goto": "p2-too-soon"
+          "goto": "p2-interp-wait"
         }
       ],
       "choicesAt": {
@@ -3408,7 +3371,7 @@
         },
         {
           "label": "Call Interpreter",
-          "goto": "p2-too-soon"
+          "goto": "p2-interp-wait"
         }
       ],
       "choicesAt": {
@@ -3681,7 +3644,7 @@
         },
         {
           "label": "Call Interpreter",
-          "goto": "p2-interp"
+          "goto": "p2-interp-wait"
         }
       ],
       "choicesAt": {
@@ -3781,7 +3744,7 @@
         },
         {
           "label": "Call Interpreter",
-          "goto": "p2-interp"
+          "goto": "p2-interp-wait"
         }
       ],
       "choicesAt": {
@@ -3793,70 +3756,56 @@
       "transition": "snap"
     },
     {
-      "id": "p2-too-soon",
+      "id": "p2-interp-wait",
       "bg": "images/Hospital Room Setting v2.webp",
       "bgDecorative": true,
       "overlay": 0.55,
-      "ariaLabel": "Try Lingo a little longer",
+      "ariaLabel": "Giorgi Beridze: the interpreter is 20 minutes away",
       "elements": [
         {
           "id": "patient",
           "type": "image",
-          "src": "images/patients-v2/giorgi-confused.png",
-          "alt": "Giorgi Beridze, confused",
-          "x": 1.01,
-          "y": 40.71,
-          "w": 33.69,
+          "src": "images/patients-v2/giorgi-pain.png",
+          "alt": "Giorgi Beridze, in pain",
+          "x": 2.5,
+          "y": 40.98,
+          "w": 30.6,
           "enter": "fade",
           "delay": 0,
           "hold": true
         },
         {
-          "id": "soon-msg",
+          "id": "wait-msg",
           "type": "text",
-          "content": "Try using Lingo a little longer, to see if you can get further along, before calling the interpreter.",
+          "content": "You call the interpreter line. The next available Georgian interpreter is about 20 minutes away. Meanwhile, Giorgi is pressing a hand to his chest, and his breathing is getting faster. What do you do?",
           "style": "screen-detail",
           "x": 33,
           "y": 24,
           "enter": "zoom-in",
           "w": 46,
           "delay": 0.2
+        }
+      ],
+      "choices": [
+        {
+          "label": "Wait for the interpreter, so nothing gets lost in translation.",
+          "goto": "p2-wait"
         },
         {
-          "id": "btn-back",
-          "type": "button",
-          "label": "Back to Lingo",
-          "x": 56,
-          "y": 41.9,
-          "enter": "fade",
-          "delay": 0.8,
-          "onClick": [
-            {
-              "action": "goto",
-              "slide": "p2-reply-brother",
-              "if": [
-                {
-                  "var": "p2_path",
-                  "op": "==",
-                  "value": "brother"
-                }
-              ]
-            },
-            {
-              "action": "goto",
-              "slide": "p2-reply-squeeze",
-              "if": [
-                {
-                  "var": "p2_path",
-                  "op": "!=",
-                  "value": "brother"
-                }
-              ]
-            }
-          ],
-          "center": true
+          "label": "Get the doctor now, and use Lingo to ask short yes/no questions that help the doctor until the interpreter joins.",
+          "goto": "p2-interp"
+        },
+        {
+          "label": "Tell him through Lingo to rest, and check back when the interpreter is ready.",
+          "goto": "p2-rest"
         }
-      ]
+      ],
+      "choicesAt": {
+        "x": 33,
+        "y": 46,
+        "w": 46
+      },
+      "choiceDelay": 1.2
     },
     {
       "id": "p2-doctor",
@@ -3986,7 +3935,7 @@
         {
           "id": "outcome-msg",
           "type": "text",
-          "content": "You call the interpreter, who quickly susses out that Giorgi is having concerning heart problems. You call the doctor in, and a serious medical episode is averted.",
+          "content": "You get the doctor right away, and they start tests at the bedside. Using short yes/no questions in Lingo, you confirm Giorgi is having chest pain. When the interpreter joins, they learn he’s had heart problems before. A serious medical episode is averted.",
           "style": "screen-detail",
           "x": 33,
           "y": 24,
@@ -3999,7 +3948,7 @@
           "type": "button",
           "label": "Return to desk",
           "x": 56,
-          "y": 45.5,
+          "y": 48.6,
           "enter": "fade",
           "delay": 0.8,
           "onClick": [
@@ -4007,6 +3956,112 @@
               "action": "set",
               "var": "p2_result",
               "value": "success"
+            },
+            {
+              "action": "goto",
+              "slide": "p2-eval"
+            }
+          ],
+          "center": true
+        }
+      ]
+    },
+    {
+      "id": "p2-wait",
+      "bg": "images/Hospital Room Setting v2.webp",
+      "bgDecorative": true,
+      "overlay": 0.55,
+      "ariaLabel": "Giorgi Beridze: what happens next",
+      "elements": [
+        {
+          "id": "patient",
+          "type": "image",
+          "src": "images/patients-v2/giorgi-pain.png",
+          "alt": "Giorgi Beridze, pain",
+          "x": 2.5,
+          "y": 40.98,
+          "w": 30.6,
+          "enter": "fade",
+          "delay": 0,
+          "hold": true
+        },
+        {
+          "id": "outcome-msg",
+          "type": "text",
+          "content": "You wait for the interpreter. Twenty minutes later, they confirm Giorgi has had chest pain the whole time. The doctor rushes in, but treatment for his heart starts later than it should have.",
+          "style": "screen-detail",
+          "x": 33,
+          "y": 24,
+          "enter": "zoom-in",
+          "w": 46,
+          "delay": 0.2
+        },
+        {
+          "id": "btn-desk",
+          "type": "button",
+          "label": "Return to desk",
+          "x": 56,
+          "y": 48.6,
+          "enter": "fade",
+          "delay": 0.8,
+          "onClick": [
+            {
+              "action": "set",
+              "var": "p2_result",
+              "value": "wait"
+            },
+            {
+              "action": "goto",
+              "slide": "p2-eval"
+            }
+          ],
+          "center": true
+        }
+      ]
+    },
+    {
+      "id": "p2-rest",
+      "bg": "images/Hospital Room Setting v2.webp",
+      "bgDecorative": true,
+      "overlay": 0.55,
+      "ariaLabel": "Giorgi Beridze: what happens next",
+      "elements": [
+        {
+          "id": "patient",
+          "type": "image",
+          "src": "images/patients-v2/giorgi-pain.png",
+          "alt": "Giorgi Beridze, pain",
+          "x": 2.5,
+          "y": 40.98,
+          "w": 30.6,
+          "enter": "fade",
+          "delay": 0,
+          "hold": true
+        },
+        {
+          "id": "outcome-msg",
+          "type": "text",
+          "content": "Giorgi lies back, but the pain gets worse. By the time the interpreter joins, he is in serious distress, and the doctor has to rush in to treat a heart episode that could have been caught earlier.",
+          "style": "screen-detail",
+          "x": 33,
+          "y": 24,
+          "enter": "zoom-in",
+          "w": 46,
+          "delay": 0.2
+        },
+        {
+          "id": "btn-desk",
+          "type": "button",
+          "label": "Return to desk",
+          "x": 56,
+          "y": 48.6,
+          "enter": "fade",
+          "delay": 0.8,
+          "onClick": [
+            {
+              "action": "set",
+              "var": "p2_result",
+              "value": "rest"
             },
             {
               "action": "goto",
@@ -4070,6 +4125,42 @@
           ]
         },
         {
+          "id": "pc-eval-wait",
+          "type": "text",
+          "content": "<b>Giorgi Beridze, 44</b><span class=\"room\">Room 318 · 10:15 AM</span><br>Giorgi’s heart treatment started late. Calling an interpreter was right, but with possible chest pain, the doctor should have come in right away, with simple yes/no questions through Lingo until the interpreter joined.",
+          "style": "screen-card",
+          "x": 29,
+          "y": 21.5,
+          "enter": "none",
+          "w": 45,
+          "className": "eval-warn",
+          "showIf": [
+            {
+              "var": "p2_result",
+              "op": "==",
+              "value": "wait"
+            }
+          ]
+        },
+        {
+          "id": "pc-eval-rest",
+          "type": "text",
+          "content": "<b>Giorgi Beridze, 44</b><span class=\"room\">Room 318 · 10:15 AM</span><br>Giorgi’s possible chest pain went unattended while waiting for an interpreter. In an emergency, use the best option available now (the doctor, plus simple questions through Lingo), then follow up with the interpreter.",
+          "style": "screen-card",
+          "x": 29,
+          "y": 21.5,
+          "enter": "none",
+          "w": 45,
+          "className": "eval-warn",
+          "showIf": [
+            {
+              "var": "p2_result",
+              "op": "==",
+              "value": "rest"
+            }
+          ]
+        },
+        {
           "id": "pc-eval-reassure",
           "type": "text",
           "content": "<b>Giorgi Beridze, 44</b><span class=\"room\">Room 318 · 10:15 AM</span><br>Giorgi’s heart issue was misdiagnosed due to a miscommunication via the Lingo translation device.",
@@ -4090,7 +4181,7 @@
         {
           "id": "pc-eval-success",
           "type": "text",
-          "content": "<b>Giorgi Beridze, 44</b><span class=\"room\">Room 318 · 10:15 AM</span><br>Giorgi’s heart issue was successfully diagnosed, due to the nurse recognizing a potentially serious issue and using a trained interpreter instead of relying on Lingo.",
+          "content": "<b>Giorgi Beridze, 44</b><span class=\"room\">Room 318 · 10:15 AM</span><br>Giorgi’s heart issue was caught in time. The nurse recognized that Lingo’s translations were unreliable, called an interpreter, and, facing a wait, brought the doctor in right away, using simple yes/no questions until the interpreter joined.",
           "style": "screen-card",
           "x": 29,
           "y": 21.5,
@@ -4178,7 +4269,7 @@
           "style": "screen-card",
           "className": "eval-warn compact",
           "x": 29,
-          "y": 45.54,
+          "y": 48.1,
           "w": 45,
           "enter": "fade",
           "live": true,
@@ -4237,7 +4328,7 @@
           "style": "screen-card",
           "className": "eval-warn compact",
           "x": 29,
-          "y": 45.54,
+          "y": 48.1,
           "w": 45,
           "enter": "fade",
           "live": true,
@@ -4257,13 +4348,13 @@
         {
           "id": "chart-c",
           "type": "text",
-          "content": "<span>Lingo tried first (weak language support); translations unclear. Professional interpreter called. Through interpreter, pt reported chest pain; MD notified.</span>",
+          "content": "<span>Lingo tried first (weak language support); translations unclear. Interpreter requested, ~20 min wait. MD notified immediately; chest pain confirmed via simple yes/no questions in Lingo. Through interpreter, pt reported history of heart problems.</span>",
           "style": "screen-item",
           "x": 29,
           "y": 36.68,
           "w": 45,
           "enter": "fade",
-          "label": "Chart note: Lingo tried first (weak language support); translations unclear. Professional interpreter called. Through interpreter, pt reported chest pain; MD notified.",
+          "label": "Chart note: Lingo tried first (weak language support); translations unclear. Interpreter requested, ~20 min wait. MD notified immediately; chest pain confirmed via simple yes/no questions in Lingo. Through interpreter, pt reported history of heart problems.",
           "showIf": [
             {
               "var": "p2_result",
@@ -4313,7 +4404,7 @@
         {
           "id": "chart-filed",
           "type": "text",
-          "content": "<b>Giorgi Beridze</b><br>Lingo tried first (weak language support); translations unclear. Professional interpreter called. Through interpreter, pt reported chest pain; MD notified.",
+          "content": "<b>Giorgi Beridze</b><br>Lingo tried first (weak language support); translations unclear. Interpreter requested, ~20 min wait. MD notified immediately; chest pain confirmed via simple yes/no questions in Lingo. Through interpreter, pt reported history of heart problems.",
           "style": "screen-card",
           "className": "eval-good",
           "x": 29,
@@ -4338,7 +4429,7 @@
           "type": "button",
           "label": "Chart it →",
           "x": 45,
-          "y": 45.7,
+          "y": 47.8,
           "className": "desk-go",
           "enter": "fade",
           "delay": 0.4,
@@ -4367,7 +4458,7 @@
           "type": "button",
           "label": "CONTINUE",
           "x": 51.5,
-          "y": 44.88,
+          "y": 47.9,
           "enter": "fade",
           "delay": 0.4,
           "showIf": [
@@ -4395,7 +4486,7 @@
           "type": "button",
           "label": "RETRY",
           "x": 46.3,
-          "y": 42.4,
+          "y": 47.8,
           "enter": "fade",
           "delay": 0.4,
           "showIf": [
@@ -4951,69 +5042,32 @@
               "y": 14,
               "enter": "none",
               "w": 46,
-              "h": 46
+              "h": 33.4
             },
             {
-              "id": "elena-p1_result-none",
+              "id": "elena-chart-none",
               "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>No result recorded for this patient in this run.",
+              "content": "<span class=\"k\">Chart note</span>No chart note filed for this patient in this run.",
               "style": "screen-row",
               "x": 29,
               "y": 31,
-              "enter": "none",
               "w": 42,
-              "className": "",
+              "enter": "none",
               "showIf": [
                 {
-                  "var": "p1_result",
-                  "op": "==",
-                  "value": ""
-                }
-              ]
-            },
-            {
-              "id": "elena-p1_result-success",
-              "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>Lingo was used to establish where the patient was having discomfort. The tool was used correctly.",
-              "style": "screen-row",
-              "x": 29,
-              "y": 31,
-              "enter": "none",
-              "w": 42,
-              "className": "good",
-              "showIf": [
-                {
-                  "var": "p1_result",
-                  "op": "==",
-                  "value": "success"
-                }
-              ]
-            },
-            {
-              "id": "elena-p1_result-interpreter",
-              "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>The interpreter was called for simple conversation, at unnecessary expense.",
-              "style": "screen-row",
-              "x": 29,
-              "y": 31,
-              "enter": "none",
-              "w": 42,
-              "className": "warn",
-              "showIf": [
-                {
-                  "var": "p1_result",
-                  "op": "==",
-                  "value": "interpreter"
+                  "var": "p1_chart",
+                  "op": "!=",
+                  "value": "done"
                 }
               ]
             },
             {
               "id": "elena-chart-note",
               "type": "text",
-              "content": "<span class=\"k\">Your chart note</span>Lingo (AI translator, strong language support) used for pain assessment. Pt reports pain at her former IV site on her arm. Pain-relief plan explained via Lingo; pt acknowledged.",
+              "content": "<span class=\"k\">Chart note</span>Lingo (AI translator, strong language support) used for pain assessment. Pt reports pain at her former IV site on her arm. Pain-relief plan explained via Lingo; pt acknowledged.",
               "style": "screen-row",
               "x": 29,
-              "y": 43.6,
+              "y": 31,
               "w": 42,
               "enter": "none",
               "showIf": [
@@ -5029,7 +5083,7 @@
               "type": "button",
               "label": "RETURN",
               "x": 50,
-              "y": 64,
+              "y": 51.4,
               "center": true,
               "className": "desk-return",
               "enter": "fade",
@@ -5059,87 +5113,32 @@
               "y": 14,
               "enter": "none",
               "w": 46,
-              "h": 49.3
+              "h": 36.6
             },
             {
-              "id": "giorgi-p2_result-none",
+              "id": "giorgi-chart-none",
               "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>No result recorded for this patient in this run.",
+              "content": "<span class=\"k\">Chart note</span>No chart note filed for this patient in this run.",
               "style": "screen-row",
               "x": 29,
               "y": 31,
-              "enter": "none",
               "w": 42,
-              "className": "",
+              "enter": "none",
               "showIf": [
                 {
-                  "var": "p2_result",
-                  "op": "==",
-                  "value": ""
-                }
-              ]
-            },
-            {
-              "id": "giorgi-p2_result-success",
-              "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>Giorgi’s heart issue was successfully diagnosed, due to the nurse recognizing unreliable translations in the Lingo app and calling a trained interpreter to assist.",
-              "style": "screen-row",
-              "x": 29,
-              "y": 31,
-              "enter": "none",
-              "w": 42,
-              "className": "good",
-              "showIf": [
-                {
-                  "var": "p2_result",
-                  "op": "==",
-                  "value": "success"
-                }
-              ]
-            },
-            {
-              "id": "giorgi-p2_result-doctor",
-              "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>Giorgi’s heart issue was not evaluated in the proper timeframe, due to a delay in understanding him.",
-              "style": "screen-row",
-              "x": 29,
-              "y": 31,
-              "enter": "none",
-              "w": 42,
-              "className": "warn",
-              "showIf": [
-                {
-                  "var": "p2_result",
-                  "op": "==",
-                  "value": "doctor"
-                }
-              ]
-            },
-            {
-              "id": "giorgi-p2_result-reassure",
-              "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>Giorgi’s heart issue was misdiagnosed due to a miscommunication via the Lingo translation device.",
-              "style": "screen-row",
-              "x": 29,
-              "y": 31,
-              "enter": "none",
-              "w": 42,
-              "className": "warn",
-              "showIf": [
-                {
-                  "var": "p2_result",
-                  "op": "==",
-                  "value": "reassure"
+                  "var": "p2_chart",
+                  "op": "!=",
+                  "value": "done"
                 }
               ]
             },
             {
               "id": "giorgi-chart-note",
               "type": "text",
-              "content": "<span class=\"k\">Your chart note</span>Lingo tried first (weak language support); translations unclear. Professional interpreter called. Through interpreter, pt reported chest pain; MD notified.",
+              "content": "<span class=\"k\">Chart note</span>Lingo tried first (weak language support); translations unclear. Interpreter requested, ~20 min wait. MD notified immediately; chest pain confirmed via simple yes/no questions in Lingo. Through interpreter, pt reported history of heart problems.",
               "style": "screen-row",
               "x": 29,
-              "y": 46.9,
+              "y": 31,
               "w": 42,
               "enter": "none",
               "showIf": [
@@ -5155,7 +5154,7 @@
               "type": "button",
               "label": "RETURN",
               "x": 50,
-              "y": 67.3,
+              "y": 54.6,
               "center": true,
               "className": "desk-return",
               "enter": "fade",
@@ -5808,11 +5807,11 @@
         {
           "id": "patient",
           "type": "image",
-          "src": "images/patients-v2/fatima-happy.png",
-          "alt": "Fatima Al-Hassan, happy",
-          "x": 1.81,
-          "y": 41.38,
-          "w": 28.23,
+          "src": "images/patients-v2/fatima-relieved.png",
+          "alt": "Fatima Al-Hassan, content",
+          "x": -0.5,
+          "y": 32.52,
+          "w": 32.98,
           "enter": "fade",
           "delay": 0,
           "hold": true,
@@ -6046,11 +6045,11 @@
         {
           "id": "patient",
           "type": "image",
-          "src": "images/patients-v2/fatima-happy.png",
-          "alt": "Fatima Al-Hassan, happy",
-          "x": 1.81,
-          "y": 41.38,
-          "w": 28.23,
+          "src": "images/patients-v2/fatima-relieved.png",
+          "alt": "Fatima Al-Hassan, content",
+          "x": -0.5,
+          "y": 32.52,
+          "w": 32.98,
           "enter": "fade",
           "delay": 0,
           "hold": true
@@ -7956,69 +7955,32 @@
               "y": 14,
               "enter": "none",
               "w": 46,
-              "h": 46
+              "h": 33.4
             },
             {
-              "id": "elena-p1_result-none",
+              "id": "elena-chart-none",
               "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>No result recorded for this patient in this run.",
+              "content": "<span class=\"k\">Chart note</span>No chart note filed for this patient in this run.",
               "style": "screen-row",
               "x": 29,
               "y": 31,
-              "enter": "none",
               "w": 42,
-              "className": "",
+              "enter": "none",
               "showIf": [
                 {
-                  "var": "p1_result",
-                  "op": "==",
-                  "value": ""
-                }
-              ]
-            },
-            {
-              "id": "elena-p1_result-success",
-              "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>Lingo was used to establish where the patient was having discomfort. The tool was used correctly.",
-              "style": "screen-row",
-              "x": 29,
-              "y": 31,
-              "enter": "none",
-              "w": 42,
-              "className": "good",
-              "showIf": [
-                {
-                  "var": "p1_result",
-                  "op": "==",
-                  "value": "success"
-                }
-              ]
-            },
-            {
-              "id": "elena-p1_result-interpreter",
-              "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>The interpreter was called for simple conversation, at unnecessary expense.",
-              "style": "screen-row",
-              "x": 29,
-              "y": 31,
-              "enter": "none",
-              "w": 42,
-              "className": "warn",
-              "showIf": [
-                {
-                  "var": "p1_result",
-                  "op": "==",
-                  "value": "interpreter"
+                  "var": "p1_chart",
+                  "op": "!=",
+                  "value": "done"
                 }
               ]
             },
             {
               "id": "elena-chart-note",
               "type": "text",
-              "content": "<span class=\"k\">Your chart note</span>Lingo (AI translator, strong language support) used for pain assessment. Pt reports pain at her former IV site on her arm. Pain-relief plan explained via Lingo; pt acknowledged.",
+              "content": "<span class=\"k\">Chart note</span>Lingo (AI translator, strong language support) used for pain assessment. Pt reports pain at her former IV site on her arm. Pain-relief plan explained via Lingo; pt acknowledged.",
               "style": "screen-row",
               "x": 29,
-              "y": 43.6,
+              "y": 31,
               "w": 42,
               "enter": "none",
               "showIf": [
@@ -8034,7 +7996,7 @@
               "type": "button",
               "label": "RETURN",
               "x": 50,
-              "y": 64,
+              "y": 51.4,
               "center": true,
               "className": "desk-return",
               "enter": "fade",
@@ -8064,87 +8026,32 @@
               "y": 14,
               "enter": "none",
               "w": 46,
-              "h": 49.3
+              "h": 36.6
             },
             {
-              "id": "giorgi-p2_result-none",
+              "id": "giorgi-chart-none",
               "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>No result recorded for this patient in this run.",
+              "content": "<span class=\"k\">Chart note</span>No chart note filed for this patient in this run.",
               "style": "screen-row",
               "x": 29,
               "y": 31,
-              "enter": "none",
               "w": 42,
-              "className": "",
+              "enter": "none",
               "showIf": [
                 {
-                  "var": "p2_result",
-                  "op": "==",
-                  "value": ""
-                }
-              ]
-            },
-            {
-              "id": "giorgi-p2_result-success",
-              "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>Giorgi’s heart issue was successfully diagnosed, due to the nurse recognizing unreliable translations in the Lingo app and calling a trained interpreter to assist.",
-              "style": "screen-row",
-              "x": 29,
-              "y": 31,
-              "enter": "none",
-              "w": 42,
-              "className": "good",
-              "showIf": [
-                {
-                  "var": "p2_result",
-                  "op": "==",
-                  "value": "success"
-                }
-              ]
-            },
-            {
-              "id": "giorgi-p2_result-doctor",
-              "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>Giorgi’s heart issue was not evaluated in the proper timeframe, due to a delay in understanding him.",
-              "style": "screen-row",
-              "x": 29,
-              "y": 31,
-              "enter": "none",
-              "w": 42,
-              "className": "warn",
-              "showIf": [
-                {
-                  "var": "p2_result",
-                  "op": "==",
-                  "value": "doctor"
-                }
-              ]
-            },
-            {
-              "id": "giorgi-p2_result-reassure",
-              "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>Giorgi’s heart issue was misdiagnosed due to a miscommunication via the Lingo translation device.",
-              "style": "screen-row",
-              "x": 29,
-              "y": 31,
-              "enter": "none",
-              "w": 42,
-              "className": "warn",
-              "showIf": [
-                {
-                  "var": "p2_result",
-                  "op": "==",
-                  "value": "reassure"
+                  "var": "p2_chart",
+                  "op": "!=",
+                  "value": "done"
                 }
               ]
             },
             {
               "id": "giorgi-chart-note",
               "type": "text",
-              "content": "<span class=\"k\">Your chart note</span>Lingo tried first (weak language support); translations unclear. Professional interpreter called. Through interpreter, pt reported chest pain; MD notified.",
+              "content": "<span class=\"k\">Chart note</span>Lingo tried first (weak language support); translations unclear. Interpreter requested, ~20 min wait. MD notified immediately; chest pain confirmed via simple yes/no questions in Lingo. Through interpreter, pt reported history of heart problems.",
               "style": "screen-row",
               "x": 29,
-              "y": 46.9,
+              "y": 31,
               "w": 42,
               "enter": "none",
               "showIf": [
@@ -8160,7 +8067,7 @@
               "type": "button",
               "label": "RETURN",
               "x": 50,
-              "y": 67.3,
+              "y": 54.6,
               "center": true,
               "className": "desk-return",
               "enter": "fade",
@@ -8190,87 +8097,32 @@
               "y": 14,
               "enter": "none",
               "w": 46,
-              "h": 52.5
+              "h": 36.6
             },
             {
-              "id": "fatima-p3_result-none",
+              "id": "fatima-chart-none",
               "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>No result recorded for this patient in this run.",
+              "content": "<span class=\"k\">Chart note</span>No chart note filed for this patient in this run.",
               "style": "screen-row",
               "x": 29,
               "y": 31,
-              "enter": "none",
               "w": 42,
-              "className": "",
+              "enter": "none",
               "showIf": [
                 {
-                  "var": "p3_result",
-                  "op": "==",
-                  "value": ""
-                }
-              ]
-            },
-            {
-              "id": "fatima-p3_result-success",
-              "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>Lingo handled the practical details, and the medication plan around fasting was taught through a trained interpreter and confirmed when Fatima repeated it back.",
-              "style": "screen-row",
-              "x": 29,
-              "y": 31,
-              "enter": "none",
-              "w": 42,
-              "className": "good",
-              "showIf": [
-                {
-                  "var": "p3_result",
-                  "op": "==",
-                  "value": "success"
-                }
-              ]
-            },
-            {
-              "id": "fatima-p3_result-left",
-              "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>Fatima said her insulin was “easy,” but no one checked. Her new medication plan was never taught through an interpreter, and she misunderstood how to take it during Ramadan, which led to a serious episode.",
-              "style": "screen-row",
-              "x": 29,
-              "y": 31,
-              "enter": "none",
-              "w": 42,
-              "className": "warn",
-              "showIf": [
-                {
-                  "var": "p3_result",
-                  "op": "==",
-                  "value": "left"
-                }
-              ]
-            },
-            {
-              "id": "fatima-p3_result-son",
-              "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>Fatima misunderstood how to use insulin during Ramadan, which led to her having a serious episode. Even though her son tried to help, family members aren’t trained medical interpreters, and discharge instructions shouldn’t depend on one.",
-              "style": "screen-row",
-              "x": 29,
-              "y": 31,
-              "enter": "none",
-              "w": 42,
-              "className": "warn",
-              "showIf": [
-                {
-                  "var": "p3_result",
-                  "op": "==",
-                  "value": "son"
+                  "var": "p3_chart",
+                  "op": "!=",
+                  "value": "done"
                 }
               ]
             },
             {
               "id": "fatima-chart-note",
               "type": "text",
-              "content": "<span class=\"k\">Your chart note</span>Discharge: Lingo (medium support) used for appointment details; pt repeated back return visit Wed 1pm. Insulin plan, incl. dosing during Ramadan fast, taught via professional interpreter; pt confirmed by teach-back.",
+              "content": "<span class=\"k\">Chart note</span>Discharge: Lingo (medium support) used for appointment details; pt repeated back return visit Wed 1pm. Insulin plan, incl. dosing during Ramadan fast, taught via professional interpreter; pt confirmed by teach-back.",
               "style": "screen-row",
               "x": 29,
-              "y": 46.9,
+              "y": 31,
               "w": 42,
               "enter": "none",
               "showIf": [
@@ -8286,7 +8138,7 @@
               "type": "button",
               "label": "RETURN",
               "x": 50,
-              "y": 70.5,
+              "y": 54.6,
               "center": true,
               "className": "desk-return",
               "enter": "fade",
@@ -8731,7 +8583,7 @@
         {
           "id": "msg-maya",
           "type": "text",
-          "content": "<span class=\"room\">Maya Chen · 7:07 PM</span>Say a patient keeps saying “yes” to everything through Lingo, but she looks totally lost. Is a “yes” good enough?",
+          "content": "<span class=\"room\">Maya Chen · 7:07 PM</span>Say I’m explaining to a patient that she can’t eat or drink anything after midnight because of her surgery tomorrow. She replies “yes” to everything through Lingo, but she looks totally lost. Is a “yes” good enough?",
           "style": "screen-card",
           "x": 29,
           "y": 15.5,
@@ -8745,7 +8597,7 @@
           "content": "<span>Yes. If she says she understands, you can move on.</span>",
           "style": "screen-item",
           "x": 29,
-          "y": 31,
+          "y": 33.5,
           "w": 45,
           "enter": "fade",
           "delay": 0.3,
@@ -8776,7 +8628,7 @@
           "content": "<span>Speak louder and slower into Lingo, then ask again.</span>",
           "style": "screen-item",
           "x": 29,
-          "y": 37.3,
+          "y": 39.8,
           "w": 45,
           "enter": "fade",
           "delay": 0.4,
@@ -8807,7 +8659,7 @@
           "content": "<span>Ask her to repeat it back or show you. If she can’t, get an interpreter.</span>",
           "style": "screen-item",
           "x": 29,
-          "y": 43.6,
+          "y": 46.1,
           "w": 45,
           "enter": "fade",
           "delay": 0.5,
@@ -8837,7 +8689,7 @@
           "type": "text",
           "style": "screen-card",
           "x": 29,
-          "y": 31,
+          "y": 33.5,
           "w": 45,
           "enter": "fade",
           "className": "eval-warn chat-fb",
@@ -8855,7 +8707,7 @@
           "type": "text",
           "style": "screen-card",
           "x": 29,
-          "y": 31,
+          "y": 33.5,
           "w": 45,
           "enter": "fade",
           "className": "eval-warn chat-fb",
@@ -8873,7 +8725,7 @@
           "type": "text",
           "style": "screen-card",
           "x": 29,
-          "y": 31,
+          "y": 33.5,
           "w": 45,
           "enter": "fade",
           "className": "eval-good chat-fb",
@@ -8891,7 +8743,7 @@
           "type": "button",
           "label": "Next message →",
           "x": 61,
-          "y": 53,
+          "y": 55.5,
           "className": "desk-go",
           "enter": "fade",
           "delay": 0.2,
@@ -10096,7 +9948,9 @@
           "x": 29,
           "y": 21.5,
           "enter": "none",
-          "w": 26
+          "w": 26,
+          "className": "with-go",
+          "h": 22
         },
         {
           "id": "pc-hist-label",
@@ -10162,17 +10016,18 @@
           "id": "pc-clockout",
           "type": "button",
           "label": "Clock out →",
-          "x": 29,
-          "y": 36,
-          "className": "desk-go",
+          "x": 42,
+          "y": 34.8,
+          "className": "desk-go see-patient",
           "enter": "fade",
-          "delay": 0.3,
+          "delay": 0.5,
           "onClick": [
             {
               "action": "goto",
               "slide": "clara-close"
             }
-          ]
+          ],
+          "center": true
         }
       ],
       "hotspots": [
@@ -10506,69 +10361,32 @@
               "y": 14,
               "enter": "none",
               "w": 46,
-              "h": 46
+              "h": 33.4
             },
             {
-              "id": "elena-p1_result-none",
+              "id": "elena-chart-none",
               "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>No result recorded for this patient in this run.",
+              "content": "<span class=\"k\">Chart note</span>No chart note filed for this patient in this run.",
               "style": "screen-row",
               "x": 29,
               "y": 31,
-              "enter": "none",
               "w": 42,
-              "className": "",
+              "enter": "none",
               "showIf": [
                 {
-                  "var": "p1_result",
-                  "op": "==",
-                  "value": ""
-                }
-              ]
-            },
-            {
-              "id": "elena-p1_result-success",
-              "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>Lingo was used to establish where the patient was having discomfort. The tool was used correctly.",
-              "style": "screen-row",
-              "x": 29,
-              "y": 31,
-              "enter": "none",
-              "w": 42,
-              "className": "good",
-              "showIf": [
-                {
-                  "var": "p1_result",
-                  "op": "==",
-                  "value": "success"
-                }
-              ]
-            },
-            {
-              "id": "elena-p1_result-interpreter",
-              "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>The interpreter was called for simple conversation, at unnecessary expense.",
-              "style": "screen-row",
-              "x": 29,
-              "y": 31,
-              "enter": "none",
-              "w": 42,
-              "className": "warn",
-              "showIf": [
-                {
-                  "var": "p1_result",
-                  "op": "==",
-                  "value": "interpreter"
+                  "var": "p1_chart",
+                  "op": "!=",
+                  "value": "done"
                 }
               ]
             },
             {
               "id": "elena-chart-note",
               "type": "text",
-              "content": "<span class=\"k\">Your chart note</span>Lingo (AI translator, strong language support) used for pain assessment. Pt reports pain at her former IV site on her arm. Pain-relief plan explained via Lingo; pt acknowledged.",
+              "content": "<span class=\"k\">Chart note</span>Lingo (AI translator, strong language support) used for pain assessment. Pt reports pain at her former IV site on her arm. Pain-relief plan explained via Lingo; pt acknowledged.",
               "style": "screen-row",
               "x": 29,
-              "y": 43.6,
+              "y": 31,
               "w": 42,
               "enter": "none",
               "showIf": [
@@ -10584,7 +10402,7 @@
               "type": "button",
               "label": "RETURN",
               "x": 50,
-              "y": 64,
+              "y": 51.4,
               "center": true,
               "className": "desk-return",
               "enter": "fade",
@@ -10614,87 +10432,32 @@
               "y": 14,
               "enter": "none",
               "w": 46,
-              "h": 49.3
+              "h": 36.6
             },
             {
-              "id": "giorgi-p2_result-none",
+              "id": "giorgi-chart-none",
               "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>No result recorded for this patient in this run.",
+              "content": "<span class=\"k\">Chart note</span>No chart note filed for this patient in this run.",
               "style": "screen-row",
               "x": 29,
               "y": 31,
-              "enter": "none",
               "w": 42,
-              "className": "",
+              "enter": "none",
               "showIf": [
                 {
-                  "var": "p2_result",
-                  "op": "==",
-                  "value": ""
-                }
-              ]
-            },
-            {
-              "id": "giorgi-p2_result-success",
-              "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>Giorgi’s heart issue was successfully diagnosed, due to the nurse recognizing unreliable translations in the Lingo app and calling a trained interpreter to assist.",
-              "style": "screen-row",
-              "x": 29,
-              "y": 31,
-              "enter": "none",
-              "w": 42,
-              "className": "good",
-              "showIf": [
-                {
-                  "var": "p2_result",
-                  "op": "==",
-                  "value": "success"
-                }
-              ]
-            },
-            {
-              "id": "giorgi-p2_result-doctor",
-              "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>Giorgi’s heart issue was not evaluated in the proper timeframe, due to a delay in understanding him.",
-              "style": "screen-row",
-              "x": 29,
-              "y": 31,
-              "enter": "none",
-              "w": 42,
-              "className": "warn",
-              "showIf": [
-                {
-                  "var": "p2_result",
-                  "op": "==",
-                  "value": "doctor"
-                }
-              ]
-            },
-            {
-              "id": "giorgi-p2_result-reassure",
-              "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>Giorgi’s heart issue was misdiagnosed due to a miscommunication via the Lingo translation device.",
-              "style": "screen-row",
-              "x": 29,
-              "y": 31,
-              "enter": "none",
-              "w": 42,
-              "className": "warn",
-              "showIf": [
-                {
-                  "var": "p2_result",
-                  "op": "==",
-                  "value": "reassure"
+                  "var": "p2_chart",
+                  "op": "!=",
+                  "value": "done"
                 }
               ]
             },
             {
               "id": "giorgi-chart-note",
               "type": "text",
-              "content": "<span class=\"k\">Your chart note</span>Lingo tried first (weak language support); translations unclear. Professional interpreter called. Through interpreter, pt reported chest pain; MD notified.",
+              "content": "<span class=\"k\">Chart note</span>Lingo tried first (weak language support); translations unclear. Interpreter requested, ~20 min wait. MD notified immediately; chest pain confirmed via simple yes/no questions in Lingo. Through interpreter, pt reported history of heart problems.",
               "style": "screen-row",
               "x": 29,
-              "y": 46.9,
+              "y": 31,
               "w": 42,
               "enter": "none",
               "showIf": [
@@ -10710,7 +10473,7 @@
               "type": "button",
               "label": "RETURN",
               "x": 50,
-              "y": 67.3,
+              "y": 54.6,
               "center": true,
               "className": "desk-return",
               "enter": "fade",
@@ -10740,87 +10503,32 @@
               "y": 14,
               "enter": "none",
               "w": 46,
-              "h": 52.5
+              "h": 36.6
             },
             {
-              "id": "fatima-p3_result-none",
+              "id": "fatima-chart-none",
               "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>No result recorded for this patient in this run.",
+              "content": "<span class=\"k\">Chart note</span>No chart note filed for this patient in this run.",
               "style": "screen-row",
               "x": 29,
               "y": 31,
-              "enter": "none",
               "w": 42,
-              "className": "",
+              "enter": "none",
               "showIf": [
                 {
-                  "var": "p3_result",
-                  "op": "==",
-                  "value": ""
-                }
-              ]
-            },
-            {
-              "id": "fatima-p3_result-success",
-              "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>Lingo handled the practical details, and the medication plan around fasting was taught through a trained interpreter and confirmed when Fatima repeated it back.",
-              "style": "screen-row",
-              "x": 29,
-              "y": 31,
-              "enter": "none",
-              "w": 42,
-              "className": "good",
-              "showIf": [
-                {
-                  "var": "p3_result",
-                  "op": "==",
-                  "value": "success"
-                }
-              ]
-            },
-            {
-              "id": "fatima-p3_result-left",
-              "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>Fatima said her insulin was “easy,” but no one checked. Her new medication plan was never taught through an interpreter, and she misunderstood how to take it during Ramadan, which led to a serious episode.",
-              "style": "screen-row",
-              "x": 29,
-              "y": 31,
-              "enter": "none",
-              "w": 42,
-              "className": "warn",
-              "showIf": [
-                {
-                  "var": "p3_result",
-                  "op": "==",
-                  "value": "left"
-                }
-              ]
-            },
-            {
-              "id": "fatima-p3_result-son",
-              "type": "text",
-              "content": "<span class=\"k\">Evaluation</span>Fatima misunderstood how to use insulin during Ramadan, which led to her having a serious episode. Even though her son tried to help, family members aren’t trained medical interpreters, and discharge instructions shouldn’t depend on one.",
-              "style": "screen-row",
-              "x": 29,
-              "y": 31,
-              "enter": "none",
-              "w": 42,
-              "className": "warn",
-              "showIf": [
-                {
-                  "var": "p3_result",
-                  "op": "==",
-                  "value": "son"
+                  "var": "p3_chart",
+                  "op": "!=",
+                  "value": "done"
                 }
               ]
             },
             {
               "id": "fatima-chart-note",
               "type": "text",
-              "content": "<span class=\"k\">Your chart note</span>Discharge: Lingo (medium support) used for appointment details; pt repeated back return visit Wed 1pm. Insulin plan, incl. dosing during Ramadan fast, taught via professional interpreter; pt confirmed by teach-back.",
+              "content": "<span class=\"k\">Chart note</span>Discharge: Lingo (medium support) used for appointment details; pt repeated back return visit Wed 1pm. Insulin plan, incl. dosing during Ramadan fast, taught via professional interpreter; pt confirmed by teach-back.",
               "style": "screen-row",
               "x": 29,
-              "y": 46.9,
+              "y": 31,
               "w": 42,
               "enter": "none",
               "showIf": [
@@ -10836,7 +10544,7 @@
               "type": "button",
               "label": "RETURN",
               "x": 50,
-              "y": 70.5,
+              "y": 54.6,
               "center": true,
               "className": "desk-return",
               "enter": "fade",
