@@ -95,4 +95,4 @@ From iCloud Notes, 4/29/26 (the same day the assets were made):
 
 1. ~~The Create task~~ settled 12/23: takeaways typed for Maya on the desk computer.
 2. **Audio** for the invented languages: source and format.
-3. **Elena's Lingo flow:** the skeleton has her ask first (Patient→Nurse screen) and then has you reassure her (Nurse→Patient). Swap the order if you'd rather the nurse speak first.
+3. ~~Elena's Lingo flow~~ settled 12/26: the nurse speaks first (Nurse→Patient on 3.3), then Elena replies.

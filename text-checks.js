@@ -188,8 +188,7 @@
     out.tk_risky = risky;
     out.tk_complete = !risky && missing.length === 0 && words.length >= 6;
     out.mayaReply = reply;
-    out.mayaDone = (out.tk_complete ? 'This is perfect! ' : 'Thank you! ') +
-      'It’s printed 🖨️ and I put it right next to Clara’s notes.';
+    out.mayaDone = 'Thank you! I really appreciate your help! It’s printed 🖨️ and I put it right next to Clara’s notes. Here’s a photo to prove it!';
     return out;
   }
 

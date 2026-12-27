@@ -1152,7 +1152,10 @@ class LearningEngine {
       el.textContent = this.t(el.dataset.tpl);
     });
     document.querySelectorAll('[data-tpl-html]').forEach(el => {
-      el.innerHTML = this.tHtml(el.dataset.tplHtml);
+      // Rebuild only when the text actually changed, so CSS animations inside
+      // (e.g. Maya's typing dots) don't restart on every keystroke elsewhere.
+      const html = this.tHtml(el.dataset.tplHtml);
+      if (el._lastHtml !== html) { el.innerHTML = html; el._lastHtml = html; }
     });
   }
 

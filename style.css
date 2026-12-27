@@ -2166,3 +2166,28 @@ body:not(.layout-mode) .hotspot-el.desk-obj:focus-visible { box-shadow: 0 0 0 3p
 .text-style-notepad.ink-hand { background: transparent; border: 0; box-shadow: none; padding: 0; overflow: hidden; transform: rotate(9.2deg); font-size: 11.5px; line-height: 15.62px; color: #1f2f5c; }
 .text-style-notepad.ink-hand h3 { font-size: 11.5px; line-height: 15.62px; }
 
+/* Score card: room for both buttons side by side, wrapping if a label is long */
+.results-card { width: 540px; max-width: 92%; box-sizing: border-box; }
+.results-actions { flex-wrap: wrap; }
+/* Maya "typing…" beat: dots for ~1.4s, then her reply; buttons and photo wait for it.
+   Restarts each time the thread is shown (hidden elements are display:none). */
+.text-style-chat-thread .maya-turn { display: flex; flex-direction: column; align-items: flex-start; }
+.text-style-chat-thread .bubble.typing { display: inline-flex; gap: 5px; align-items: center; padding: 10px 14px; animation: typingGone 1.5s steps(1, end) forwards; }
+.text-style-chat-thread .bubble.typing i { width: 7px; height: 7px; border-radius: 50%; background: #5b8ee6; animation: typingDot 0.9s ease-in-out infinite; }
+.text-style-chat-thread .bubble.typing i:nth-child(2) { animation-delay: 0.15s; }
+.text-style-chat-thread .bubble.typing i:nth-child(3) { animation-delay: 0.3s; }
+.text-style-chat-thread .bubble.late { animation: bubbleLate 0.3s ease 1.5s both; }
+.slide-element.after-typing { animation: fadeLate 0.3s ease 1.8s both; }
+.slide-element.after-typing-photo { animation: fadeLate 0.4s ease 2.1s both; }
+@keyframes typingGone { 0% { display: inline-flex; } 100% { display: none; } }
+@keyframes typingDot { 0%, 60%, 100% { transform: translateY(0); opacity: 0.45; } 30% { transform: translateY(-4px); opacity: 1; } }
+@keyframes bubbleLate { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .text-style-chat-thread .bubble.typing i { animation: none; opacity: 0.7; }
+}
+/* opacity only: positioned elements keep their own transforms */
+@keyframes fadeLate { from { opacity: 0; } to { opacity: 1; } }
+/* no scrollbar flash while the dots show */
+.text-style-chat-thread:has(.bubble.typing) { animation: threadNoScroll 1.5s steps(1, end); }
+@keyframes threadNoScroll { 0% { overflow: hidden; } 100% { overflow-y: auto; } }
+.text-style-chat-thread .bubble, .text-style-chat-thread .maya-turn { flex-shrink: 0; }

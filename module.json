@@ -98,7 +98,12 @@
     "mayaReply": "",
     "mayaDone": "",
     "tk_first": "",
-    "tk_thread": false
+    "tk_thread": false,
+    "tk_tYou": "7:21 PM",
+    "tk_tReply": "7:22 PM",
+    "tk_tFinal": "7:21 PM",
+    "tk_tDone": "7:25 PM",
+    "clockTime": "7:26 PM"
   },
   "slides": [
     {
@@ -7750,7 +7755,7 @@
         {
           "id": "msg-maya",
           "type": "text",
-          "content": "<span class=\"room\">Maya Chen · 7:06 PM</span>Hypothetically: a patient keeps saying “yes” to everything through Lingo, but she looks totally lost. Is a “yes” good enough?",
+          "content": "<span class=\"room\">Maya Chen · 7:07 PM</span>Say a patient keeps saying “yes” to everything through Lingo, but she looks totally lost. Is a “yes” good enough?",
           "style": "screen-card",
           "x": 29,
           "y": 15.5,
@@ -7953,7 +7958,7 @@
         {
           "id": "msg-maya",
           "type": "text",
-          "content": "<span class=\"room\">Maya Chen · 7:08 PM</span>What if a patient says his stomach is “on fire,” and Lingo translates it as “my stomach is warm”?",
+          "content": "<span class=\"room\">Maya Chen · 7:09 PM</span>What if a patient says his stomach is “on fire,” and Lingo translates it as “my stomach is warm”?",
           "style": "screen-card",
           "x": 29,
           "y": 15.5,
@@ -8156,7 +8161,7 @@
         {
           "id": "msg-maya",
           "type": "text",
-          "content": "<span class=\"room\">Maya Chen · 7:10 PM</span>Scary one: if a patient crashes tonight and the interpreter line says 20 minutes, do I wait for them?",
+          "content": "<span class=\"room\">Maya Chen · 7:12 PM</span>Scary one: if a patient suddenly can’t breathe tonight and the interpreter line says it’ll be 20 minutes, do I wait for them?",
           "style": "screen-card",
           "x": 29,
           "y": 15.5,
@@ -8201,7 +8206,7 @@
           "content": "<span>Yes. Never use Lingo in an emergency.</span>",
           "style": "screen-item",
           "x": 29,
-          "y": 37.3,
+          "y": 39.9,
           "w": 45,
           "enter": "fade",
           "delay": 0.4,
@@ -8229,14 +8234,14 @@
         {
           "id": "opt-c",
           "type": "text",
-          "content": "<span>Use Lingo. Once he’s stable, you don’t need an interpreter.</span>",
+          "content": "<span>Use Lingo. Once the patient is stable, you don’t need an interpreter.</span>",
           "style": "screen-item",
           "x": 29,
-          "y": 43.6,
+          "y": 46.2,
           "w": 45,
           "enter": "fade",
           "delay": 0.5,
-          "label": "Reply: Use Lingo. Once he’s stable, you don’t need an interpreter.",
+          "label": "Reply: Use Lingo. Once the patient is stable, you don’t need an interpreter.",
           "showIf": [
             {
               "var": "a5",
@@ -8302,7 +8307,7 @@
           "w": 45,
           "enter": "fade",
           "className": "eval-warn chat-fb",
-          "content": "<span class=\"you\">You: “Use Lingo. Once he’s stable, you don’t need an interpreter.”</span><span class=\"room\">Maya Chen</span>Really? Even for everything after?<span class=\"why\">✗ Lingo can get you through the moment, but a human interpreter should follow up once the patient is stable.</span>",
+          "content": "<span class=\"you\">You: “Use Lingo. Once the patient is stable, you don’t need an interpreter.”</span><span class=\"room\">Maya Chen</span>Really? Even for everything after?<span class=\"why\">✗ Lingo can get you through the moment, but a human interpreter should follow up once the patient is stable.</span>",
           "showIf": [
             {
               "var": "a5",
@@ -8359,7 +8364,7 @@
         {
           "id": "msg-maya",
           "type": "text",
-          "content": "<span class=\"room\">Maya Chen · 7:12 PM</span>Last one, I promise! What do I write in the chart after I use Lingo or an interpreter?",
+          "content": "<span class=\"room\">Maya Chen · 7:14 PM</span>Last one, I promise! What do I write in the chart after I use Lingo or an interpreter?",
           "style": "screen-card",
           "x": 29,
           "y": 15.5,
@@ -8533,9 +8538,54 @@
           "onClick": [
             {
               "action": "goto",
-              "slide": "create-task"
+              "slide": "results"
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "results",
+      "type": "results",
+      "bg": "images/Desk Setting (full).png",
+      "bgDecorative": true,
+      "overlay": 0.55,
+      "menuTitle": "Results",
+      "heading": "Maya’s questions: your score",
+      "passingScore": 70,
+      "retrySlide": "a-1",
+      "retryLabel": "Answer Maya’s questions again",
+      "next": "create-task",
+      "onRetry": [
+        {
+          "action": "set",
+          "var": "a1",
+          "value": ""
+        },
+        {
+          "action": "set",
+          "var": "a2",
+          "value": ""
+        },
+        {
+          "action": "set",
+          "var": "a3",
+          "value": ""
+        },
+        {
+          "action": "set",
+          "var": "a4",
+          "value": ""
+        },
+        {
+          "action": "set",
+          "var": "a5",
+          "value": ""
+        },
+        {
+          "action": "set",
+          "var": "a6",
+          "value": ""
         }
       ]
     },
@@ -8560,7 +8610,7 @@
         {
           "id": "msg-maya",
           "type": "text",
-          "content": "<span class=\"room\">Maya Chen · 7:14 PM</span>This is SO helpful. Could you type up your main takeaways for using Lingo? I’ll print them out and keep them at my station tonight.",
+          "content": "<span class=\"room\">Maya Chen · 7:16 PM</span>This is SO helpful. Could you type up your main takeaways for using Lingo? I’ll print them out and keep them at my station tonight.",
           "style": "screen-card",
           "x": 29,
           "y": 15.5,
@@ -8616,7 +8666,7 @@
           "w": 45,
           "enter": "fade",
           "live": true,
-          "content": "<div class=\"bubble out\"><span class=\"room\">You · 7:15 PM</span>%tk_first%</div><div class=\"bubble\"><span class=\"room\">Maya Chen · 7:15 PM</span>%mayaReply%</div>",
+          "content": "<div class=\"bubble out\"><span class=\"room\">You · %tk_tYou%</span>%tk_first%</div><div class=\"maya-turn\"><div class=\"bubble typing\" aria-hidden=\"true\"><i></i><i></i><i></i></div><div class=\"bubble late\"><span class=\"room\">Maya Chen · %tk_tReply%</span>%mayaReply%</div></div>",
           "showIf": [
             {
               "var": "tk_thread",
@@ -8673,6 +8723,102 @@
             }
           ],
           "onClick": [
+            {
+              "action": "set",
+              "var": "tk_tYou",
+              "value": "7:21 PM",
+              "if": [
+                {
+                  "var": "tk_revised",
+                  "op": "==",
+                  "value": false
+                }
+              ]
+            },
+            {
+              "action": "set",
+              "var": "tk_tReply",
+              "value": "7:22 PM",
+              "if": [
+                {
+                  "var": "tk_revised",
+                  "op": "==",
+                  "value": false
+                }
+              ]
+            },
+            {
+              "action": "set",
+              "var": "tk_tFinal",
+              "value": "7:21 PM",
+              "if": [
+                {
+                  "var": "tk_revised",
+                  "op": "==",
+                  "value": false
+                }
+              ]
+            },
+            {
+              "action": "set",
+              "var": "tk_tDone",
+              "value": "7:25 PM",
+              "if": [
+                {
+                  "var": "tk_revised",
+                  "op": "==",
+                  "value": false
+                }
+              ]
+            },
+            {
+              "action": "set",
+              "var": "clockTime",
+              "value": "7:26 PM",
+              "if": [
+                {
+                  "var": "tk_revised",
+                  "op": "==",
+                  "value": false
+                }
+              ]
+            },
+            {
+              "action": "set",
+              "var": "tk_tFinal",
+              "value": "7:27 PM",
+              "if": [
+                {
+                  "var": "tk_revised",
+                  "op": "==",
+                  "value": true
+                }
+              ]
+            },
+            {
+              "action": "set",
+              "var": "tk_tDone",
+              "value": "7:31 PM",
+              "if": [
+                {
+                  "var": "tk_revised",
+                  "op": "==",
+                  "value": true
+                }
+              ]
+            },
+            {
+              "action": "set",
+              "var": "clockTime",
+              "value": "7:32 PM",
+              "if": [
+                {
+                  "var": "tk_revised",
+                  "op": "==",
+                  "value": true
+                }
+              ]
+            },
             {
               "action": "set",
               "var": "tk_first",
@@ -8758,7 +8904,7 @@
           "label": "Add to my note",
           "x": 42,
           "y": 53,
-          "className": "desk-go",
+          "className": "desk-go after-typing",
           "enter": "fade",
           "delay": 0.3,
           "showIf": [
@@ -8787,7 +8933,7 @@
           "label": "Send it as is",
           "x": 60,
           "y": 53,
-          "className": "desk-go",
+          "className": "desk-go after-typing",
           "enter": "fade",
           "delay": 0.4,
           "showIf": [
@@ -8798,6 +8944,16 @@
             }
           ],
           "onClick": [
+            {
+              "action": "set",
+              "var": "tk_tDone",
+              "value": "7:26 PM"
+            },
+            {
+              "action": "set",
+              "var": "clockTime",
+              "value": "7:27 PM"
+            },
             {
               "action": "set",
               "var": "tk_stage",
@@ -8820,7 +8976,7 @@
           "w": 45,
           "enter": "fade",
           "live": true,
-          "content": "<div class=\"bubble out\"><span class=\"room\">You · 7:16 PM</span>%learnerTakeaways%</div><div class=\"bubble\"><span class=\"room\">Maya Chen · 7:17 PM</span>%mayaDone%</div>",
+          "content": "<div class=\"bubble out\"><span class=\"room\">You · %tk_tFinal%</span>%learnerTakeaways%</div><div class=\"maya-turn\"><div class=\"bubble typing\" aria-hidden=\"true\"><i></i><i></i><i></i></div><div class=\"bubble late\"><span class=\"room\">Maya Chen · %tk_tDone%</span>%mayaDone%</div></div>",
           "showIf": [
             {
               "var": "tk_stage",
@@ -8833,7 +8989,7 @@
           "id": "msg-photo",
           "type": "image",
           "src": "images/maya-station-thumb.png",
-          "className": "chat-thumb",
+          "className": "chat-thumb after-typing-photo",
           "x": 29,
           "y": 40,
           "w": 14,
@@ -8872,7 +9028,7 @@
           "y": 2,
           "w": 80,
           "enter": "fade",
-          "content": "<span><b>Maya Chen</b> · Photo · 7:17 PM</span><span>Yours is right next to Clara’s! 📌</span>"
+          "content": "<span><b>Maya Chen</b> · Photo · %tk_tDone%</span>"
         },
         {
           "id": "cmp-photo",
@@ -8940,7 +9096,7 @@
         {
           "id": "pc-bar",
           "type": "text",
-          "content": "<span>Nursing Station · Patient Queue</span><span>7:00 PM</span>",
+          "content": "<span>Nursing Station · Patient Queue</span><span>%clockTime%</span>",
           "style": "screen-bar",
           "x": 27,
           "y": 10,
@@ -9676,11 +9832,11 @@
       "bgDecorative": true,
       "overlay": 0,
       "character": "clara",
-      "emotion": "waving",
+      "emotion": "neutral",
       "bubblePointer": "right",
-      "text": "[PLACEHOLDER: Clara thanks you for helping Maya and recaps the shift: when Lingo works, when to call an interpreter, and checking understanding.]",
+      "text": "Hey! I was just talking to Maya! She says you've been a great help with Lingo. Looks like the student has become the teacher!",
       "ctaLabel": "Continue",
-      "next": "results",
+      "next": "clara-bye",
       "characterEnter": "slide-right",
       "_charPos": {
         "width": "68.05%",
@@ -9698,63 +9854,41 @@
           "dx": 0,
           "dy": 0
         }
-      }
+      },
+      "charDelay": 0.8,
+      "bubbleDelay": 1.7
     },
     {
-      "id": "results",
-      "type": "results",
+      "id": "clara-bye",
+      "type": "dialogue",
       "bg": "images/bg-reception.png",
       "bgDecorative": true,
-      "overlay": 0.55,
-      "menuTitle": "Results",
-      "heading": "Shift Complete",
-      "passingScore": 70,
-      "text": "[PLACEHOLDER: Closing message.]",
-      "retrySlide": "a-1",
-      "retryLabel": "Answer Maya’s questions again",
+      "overlay": 0,
+      "character": "clara",
+      "emotion": "waving",
+      "bubblePointer": "right",
+      "text": "Great job today. I hope Lingo keeps helping you connect to your patients and their needs. Take care!",
+      "ctaLabel": "Finish",
       "next": "intro",
-      "onRetry": [
-        {
-          "action": "set",
-          "var": "a1",
-          "value": ""
-        },
-        {
-          "action": "set",
-          "var": "a2",
-          "value": ""
-        },
-        {
-          "action": "set",
-          "var": "a3",
-          "value": ""
-        },
-        {
-          "action": "set",
-          "var": "a4",
-          "value": ""
-        },
-        {
-          "action": "set",
-          "var": "a5",
-          "value": ""
-        },
-        {
-          "action": "set",
-          "var": "a6",
-          "value": ""
-        },
-        {
-          "action": "set",
-          "var": "tk_stage",
-          "value": "write"
-        },
-        {
-          "action": "set",
-          "var": "tk_revised",
-          "value": false
+      "_charPos": {
+        "width": "68.05%",
+        "x": "23.46%",
+        "y": "16.24%"
+      },
+      "_textStyles": {
+        "text": {
+          "textAlign": "center"
         }
-      ]
+      },
+      "_btns": {
+        "cta": {
+          "align": "center",
+          "dx": 0,
+          "dy": 0
+        }
+      },
+      "transition": "snap",
+      "characterEnter": "none"
     }
   ]
 }
