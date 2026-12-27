@@ -863,6 +863,23 @@ class StudioShell {
   }
 
   reorderObject(delta) {
+    // Elements placed directly on the slide (text boxes, buttons…): their stacking
+    // order is their order in slide.elements (later = in front).
+    const lel = this.ed.selectedLegacyEl, ldef = this.ed.selectedLegacyDef;
+    if (lel && ldef && lel.isConnected) {
+      const slide = this.engine.slideMap[this.ed.selectedLegacySlideId];
+      const arr = slide?.elements || [];
+      const i = arr.findIndex(e => e === ldef || (ldef.id && e.id === ldef.id)), j = i + delta;
+      if (i < 0) return this.flash('Couldn\u2019t find that object on this slide.');
+      if (j < 0 || j >= arr.length) return this.flash(delta > 0 ? 'Already at the front.' : 'Already at the back.');
+      this.ed.pushUndo();
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+      const other = lel.parentNode?.querySelector(`.slide-element[data-id="${CSS.escape(arr[i].id || '')}"]`);
+      if (other) { if (delta > 0) other.after(lel); else other.before(lel); }
+      this.ed.saveMod(slide.id, 'elements', JSON.parse(JSON.stringify(arr)));
+      this.ed.updateModCount();
+      return this.flash(delta > 0 ? 'Moved forward.' : 'Moved backward.');
+    }
     const sel = this.selectedOverlay();
     if (!sel) return this.flash('Select a text box or picture first.');
     const arr = this.slide.overlays, i = arr.indexOf(sel.ov), j = i + delta;

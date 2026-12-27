@@ -2191,3 +2191,9 @@ body:not(.layout-mode) .hotspot-el.desk-obj:focus-visible { box-shadow: 0 0 0 3p
 .text-style-chat-thread:has(.bubble.typing) { animation: threadNoScroll 1.5s steps(1, end); }
 @keyframes threadNoScroll { 0% { overflow: hidden; } 100% { overflow-y: auto; } }
 .text-style-chat-thread .bubble, .text-style-chat-thread .maya-turn { flex-shrink: 0; }
+/* "See patient" = the one bright action on the desk: inside the patient card, Lingo blue, soft pulse */
+.text-style-screen-card.with-go { padding-bottom: 58px; }
+.see-patient .btn-primary { background: #2f6fe0; border: 0; font-size: 1rem; padding: 10px 20px; box-shadow: 0 0 0 0 rgba(47,111,224,0.55); animation: seePulse 2.4s ease-out 1.4s infinite; }
+.see-patient .btn-primary:hover, .see-patient .btn-primary:focus-visible { background: #1f5ccc; animation: none; }
+@keyframes seePulse { 0% { box-shadow: 0 0 0 0 rgba(47,111,224,0.55); } 70%, 100% { box-shadow: 0 0 0 12px rgba(47,111,224,0); } }
+@media (prefers-reduced-motion: reduce) { .see-patient .btn-primary { animation: none; } }

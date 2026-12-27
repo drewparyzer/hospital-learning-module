@@ -1096,10 +1096,19 @@ class LearningEngine {
         gsap.to(prev, { opacity: 0, duration: dur, ease: 'power1.inOut', onComplete: () => prev.remove() });
       });
     };
-    const wait = (def.reactDelay ?? 0.3) * 1000;
-    const tw = layer.querySelector(`.slide-element[data-id="${CSS.escape(def.reactAfter)}"]`);
-    if (tw && !tw.dataset.twDone) tw.addEventListener('tw-done', () => this.timers.push(setTimeout(go, wait)), { once: true });
-    else this.timers.push(setTimeout(go, wait));
+    // If Lingo's "speaking" dots are on this slide, the patient reacts a beat after
+    // the dots have played (translation heard, THEN the expression shifts).
+    // reactBeat = seconds after the dots pop in (they show ~0.3s–1.4s of their 1.7s run).
+    const pop = layer.querySelector('.text-style-speech-pop');
+    const popDelay = pop ? parseFloat(pop.style.animationDelay) : NaN;
+    if (pop && !Number.isNaN(popDelay) && !this.reduceMotion) {
+      this.timers.push(setTimeout(go, (popDelay + (def.reactBeat ?? 1.35)) * 1000));
+    } else {
+      const wait = (def.reactDelay ?? 0.3) * 1000;
+      const tw = layer.querySelector(`.slide-element[data-id="${CSS.escape(def.reactAfter)}"]`);
+      if (tw && !tw.dataset.twDone) tw.addEventListener('tw-done', () => this.timers.push(setTimeout(go, wait)), { once: true });
+      else this.timers.push(setTimeout(go, wait));
+    }
     this.timers.push(setTimeout(go, 15000));   // safety net
   }
 
